@@ -76,6 +76,9 @@ class TermSession extends ChangeNotifier {
   /// Password typed by the user in this session (overrides the saved one).
   String? _typedPw;
   bool _rememberPw = true;
+
+  /// Rejected passwords in a row for this session (reset after a login).
+  int _authFails = 0;
   bool ctrl = false;
   bool alt = false;
 
@@ -140,11 +143,14 @@ class TermSession extends ChangeNotifier {
       );
       if (stale()) return link.close();
       _link = link;
+      _authFails = 0;
       final client = link.client;
       // Logged in: keep a password the user typed if they asked us to, replacing
       // a wrong or missing saved one so the next connect is automatic.
       if (!_transient && _typedPw != null && _rememberPw && _typedPw != sec.password) {
-        await Store.i.savePassword(host.id, _typedPw!);
+        if (!await Store.i.savePassword(host.id, _typedPw!)) {
+          _info('Could not save the password on this device; it will be asked again next time');
+        }
       }
       final shell = await client.shell(
         pty: SSHPtyConfig(type: 'xterm-256color', width: terminal.viewWidth, height: terminal.viewHeight),
@@ -198,7 +204,8 @@ class TermSession extends ChangeNotifier {
       // types. Each retry needs a new answer, so there is no silent loop, and
       // Cancel ends it with the normal error.
       if (key == 'errAuth' && usesPassword && !cancelled && passwordPrompt != null) {
-        _info('\x1b[31mAuthentication failed\x1b[0m');
+        _authFails++;
+        _info('\x1b[31mWrong password: the server rejected it (attempt $_authFails)\x1b[0m');
         final a = await passwordPrompt!(host, wrong: true);
         if (stale()) return;
         if (a != null && a.password.isNotEmpty) {

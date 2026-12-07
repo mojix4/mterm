@@ -114,9 +114,22 @@ Future<bool> hostKeyPrompt(String type, String fp, String? old) async {
 
 /// Asks for a server password (none saved, or the saved one was rejected),
 /// with "Remember password" ticked by default.
+/// Rejected passwords in a row per host, shown in the dialog so a wrong
+/// password is obvious (and before the server's brute-force guard locks out).
+final Map<String, int> _pwFails = {};
+
+/// What looks off in a typed password: Persian/Arabic letters or digits (the
+/// keyboard was not on English), or spaces at the start or end.
+@visibleForTesting
+({bool nonLatin, bool spaces}) passwordHints(String pw) => (
+      nonLatin: RegExp(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]').hasMatch(pw),
+      spaces: pw.isNotEmpty && pw.trim() != pw,
+    );
+
 Future<PasswordAnswer?> passwordPrompt(Host h, {bool wrong = false}) async {
   final ctx = navKey.currentContext;
   if (ctx == null) return null;
+  final fails = wrong ? (_pwFails[h.id] = (_pwFails[h.id] ?? 0) + 1) : (_pwFails[h.id] = 0);
   final s = S.of(ctx);
   final p = ctx.pal;
   final pw = TextEditingController();
@@ -138,8 +151,25 @@ Future<PasswordAnswer?> passwordPrompt(Host h, {bool wrong = false}) async {
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Ltr(hostAddress(h), style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12.5, color: p.muted)),
           if (wrong) ...[
-            const SizedBox(height: 8),
-            Text(s['pwWrong'], style: TextStyle(color: p.red, fontSize: 13)),
+            const SizedBox(height: 10),
+            Container(
+              key: const ValueKey('pw-wrong'),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: p.red.withValues(alpha: 0.12),
+                border: Border.all(color: p.red.withValues(alpha: 0.6)),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s['pwWrong'], style: TextStyle(color: p.red, fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(s.f('pwWrongCount', {'n': s.num(fails)}), style: TextStyle(color: p.red, fontSize: 12.5)),
+                if (fails >= 3) ...[
+                  const SizedBox(height: 4),
+                  Text(s['pwLockWarn'], style: TextStyle(color: p.red, fontSize: 12.5)),
+                ],
+              ]),
+            ),
           ],
           const SizedBox(height: 14),
           TextField(
@@ -151,6 +181,7 @@ Future<PasswordAnswer?> passwordPrompt(Host h, {bool wrong = false}) async {
             enableSuggestions: false,
             textDirection: TextDirection.ltr,
             onSubmitted: (_) => submit(c),
+            onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: s['password'],
               suffixIcon: IconButton(
@@ -159,6 +190,18 @@ Future<PasswordAnswer?> passwordPrompt(Host h, {bool wrong = false}) async {
               ),
             ),
           ),
+          Builder(builder: (_) {
+            final hint = passwordHints(pw.text);
+            if (!hint.nonLatin && !hint.spaces) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                key: const ValueKey('pw-hint'),
+                hint.nonLatin ? s['pwHintNonLatin'] : s['pwHintSpaces'],
+                style: TextStyle(color: p.amber, fontSize: 12.5),
+              ),
+            );
+          }),
           const SizedBox(height: 6),
           CheckboxListTile(
             value: remember,

@@ -32,6 +32,10 @@ const Map<String, String> en = {
   // password prompt
   'pwTitle': 'Server password',
   'pwWrong': 'Wrong password, please enter it again',
+  'pwWrongCount': 'The server rejected this password {n} times in a row.',
+  'pwLockWarn': 'Several wrong tries can make the server block your IP for a while. Check the password before trying again.',
+  'pwHintNonLatin': 'The password has Persian/Arabic characters. Switch the keyboard to English.',
+  'pwHintSpaces': 'The password starts or ends with a space.',
   'rememberPw': 'Remember password',
 
   // hosts list

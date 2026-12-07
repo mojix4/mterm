@@ -827,6 +827,39 @@ void main() {
       expect(await r, isNull);
     });
 
+    testWidgets('wrong password: counted, lockout warning at 3, keyboard hint', (t) async {
+      await setSize(t, phone);
+      await launch(t);
+      final h = Host(id: 'w', label: 'w', host: '10.0.0.2', user: 'root');
+      for (var i = 1; i <= 3; i++) {
+        final r = passwordPrompt(h, wrong: true);
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('pw-wrong')), findsOneWidget);
+        expect(find.textContaining('بار پشت سر هم رد کرد'), findsOneWidget);
+        expect(find.textContaining('آی‌پی شما را مدتی ببندد'), i >= 3 ? findsOneWidget : findsNothing);
+        await t.enterText(find.byKey(const ValueKey('pw-field')), i == 3 ? 'رمز۱۲' : 'abc ');
+        await t.pump();
+        expect(find.text(i == 3 ? 'رمز حروف یا عدد فارسی دارد. کیبورد را انگلیسی کنید.' : 'اول یا آخر رمز فاصله هست.'),
+            findsOneWidget);
+        await t.tap(find.widgetWithText(TextButton, 'اتصال'));
+        await t.pumpAndSettle();
+        await r;
+      }
+      final r = passwordPrompt(h);
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pw-wrong')), findsNothing);
+      await t.tap(find.widgetWithText(TextButton, 'انصراف'));
+      await t.pumpAndSettle();
+      await r;
+    });
+
+    test('passwordHints', () {
+      expect(passwordHints('Abc!23').nonLatin, isFalse);
+      expect(passwordHints('ab۱').nonLatin, isTrue);
+      expect(passwordHints(' x').spaces, isTrue);
+      expect(passwordHints('x').spaces, isFalse);
+    });
+
     test('savePassword replaces the stored password under the same key', () async {
       await Store.i.upsertHost(Host(id: 'q', label: 'q', host: 'h', user: 'u'), HostSecret(password: 'old'));
       expect(secure['pw_q'], 'old');

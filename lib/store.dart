@@ -89,7 +89,7 @@ class Store extends ChangeNotifier {
   late SharedPreferences _p;
   // Android: Keystore-backed EncryptedSharedPreferences. Windows: DPAPI-encrypted
   // file in the app's support folder. Same storage keys on every platform.
-  final _sec = const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+  final _sec = const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true, resetOnError: true));
 
   List<Host> hosts = [];
   List<Snippet> snippets = [];
@@ -221,9 +221,25 @@ class Store extends ChangeNotifier {
 
   /// Remembers [password] for host [id] (used after a successful login when
   /// "Remember password" was ticked). Replaces a wrong saved password.
-  Future<void> savePassword(String id, String password) async {
-    await _sec.write(key: 'pw_$id', value: password);
+  /// Never throws: a keystore hiccup must not break a login that worked. When
+  /// the first write fails, the old entry is removed and the write retried.
+  /// Returns false when the password could not be stored.
+  Future<bool> savePassword(String id, String password) async {
+    var ok = true;
+    try {
+      await _sec.write(key: 'pw_$id', value: password);
+    } catch (e) {
+      debugPrint('secure storage write pw_$id failed: $e');
+      try {
+        await _sec.delete(key: 'pw_$id');
+        await _sec.write(key: 'pw_$id', value: password);
+      } catch (e2) {
+        debugPrint('secure storage retry pw_$id failed: $e2');
+        ok = false;
+      }
+    }
     notifyListeners();
+    return ok;
   }
 
   // ---- snippets
