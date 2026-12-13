@@ -42,8 +42,6 @@ class SettingsScreen extends StatelessWidget {
                   st.language,
                   {'system': s['systemDefault'], for (final c in languageCodes) c: languageNames[c]!},
                   (v) => st.language = v),
-            ]),
-            Section(title: s['terminal'], children: [
               _themePicker(context),
               ListTile(
                 title: Text(s['fontSize']),
@@ -66,6 +64,9 @@ class SettingsScreen extends StatelessWidget {
                   st.cursor,
                   {'block': s['cursorBlock'], 'underline': s['cursorUnderline'], 'bar': s['cursorBar']},
                   (v) => st.cursor = v),
+              _preview(context),
+            ]),
+            Section(title: s['terminal'], children: [
               _choice<int>(
                   context,
                   s['scrollback'],
@@ -274,9 +275,9 @@ class SettingsScreen extends StatelessWidget {
             for (final name in names)
               Builder(builder: (_) {
                 final t = terminalThemeFor(name, mode);
-                final selected =
-                    st.theme == name || (name == autoTerminalTheme && !terminalThemes.containsKey(st.theme));
+                final selected = canonicalTerminalTheme(st.theme) == name;
                 return GestureDetector(
+                  key: ValueKey('term-theme-$name'),
                   onTap: () {
                     st.theme = name;
                     _save();
@@ -308,6 +309,49 @@ class SettingsScreen extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+
+  /// Live sample of the chosen scheme, font size and cursor shape.
+  Widget _preview(BuildContext context) {
+    final t = terminalThemeFor(st.theme, Theme.of(context).brightness);
+    final size = st.fontSize.clamp(8.0, 22.0);
+    final cursor = switch (st.cursor) {
+      'bar' => Container(width: 2, height: size * 1.2, color: t.cursor),
+      'underline' => Container(width: size * 0.6, height: 2, margin: EdgeInsets.only(top: size), color: t.cursor),
+      _ => Container(width: size * 0.6, height: size * 1.2, color: t.cursor),
+    };
+    TextStyle ts(Color c) => TextStyle(fontFamily: 'JetBrainsMono', fontSize: size, color: c, height: 1.2);
+    return Container(
+      key: const ValueKey('term-preview'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: t.background, borderRadius: BorderRadius.circular(12)),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text.rich(
+              TextSpan(children: [
+                TextSpan(text: 'root@vps', style: ts(t.green)),
+                TextSpan(text: ':', style: ts(t.foreground)),
+                TextSpan(text: '~', style: ts(t.blue)),
+                TextSpan(text: '\$ ls', style: ts(t.foreground)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              softWrap: false),
+          Text.rich(
+              TextSpan(children: [
+                TextSpan(text: 'app ', style: ts(t.blue)),
+                TextSpan(text: 'run.sh ', style: ts(t.green)),
+                TextSpan(text: 'error.log', style: ts(t.red)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              softWrap: false),
+          Row(children: [Text('\$ ', style: ts(t.foreground)), cursor]),
+        ]),
+      ),
     );
   }
 

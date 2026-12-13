@@ -111,6 +111,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
   final scroll = ScrollController();
   late double fontSize = Store.i.settings.fontSize;
 
+  /// The Settings value [fontSize] last followed; a change made in Settings
+  /// (while this terminal is open) applies at once, pinch-zoom still works.
+  late double _settingsFont = Store.i.settings.fontSize;
+
   // search in output
   bool searching = false;
   final searchText = TextEditingController();
@@ -160,6 +164,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final f = v.clamp(8.0, 30.0);
     setState(() => fontSize = f);
     if (save) {
+      _settingsFont = f;
       Store.i.settings.fontSize = f;
       Store.i.saveSettings();
     }
@@ -438,6 +443,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
       listenable: Listenable.merge([s, Store.i]),
       builder: (context, _) {
         final st = Store.i.settings;
+        if (st.fontSize != _settingsFont) {
+          _settingsFont = st.fontSize;
+          fontSize = st.fontSize;
+        }
         final l = S.of(context);
         final theme = terminalThemeFor(st.theme, Theme.of(context).brightness);
         final light = theme.background.computeLuminance() > 0.5;
@@ -555,11 +564,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                         theme: theme,
                         deleteDetection: true,
                         padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-                        cursorType: switch (st.cursor) {
-                          'underline' => TerminalCursorType.underline,
-                          'bar' => TerminalCursorType.verticalBar,
-                          _ => TerminalCursorType.block,
-                        },
+                        cursorType: cursorTypeFor(st.cursor),
                         textStyle: TerminalStyle(
                           fontSize: fontSize,
                           fontFamily: 'JetBrainsMono',
@@ -1083,11 +1088,7 @@ class _SplitPaneState extends State<SplitPane> {
                         // channel can drop typing there.
                         hardwareKeyboardOnly: isDesktop,
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-            cursorType: switch (st.cursor) {
-              'underline' => TerminalCursorType.underline,
-              'bar' => TerminalCursorType.verticalBar,
-              _ => TerminalCursorType.block,
-            },
+            cursorType: cursorTypeFor(st.cursor),
             textStyle: TerminalStyle(
               fontSize: widget.fontSize,
               fontFamily: 'JetBrainsMono',

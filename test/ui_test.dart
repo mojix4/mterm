@@ -695,8 +695,8 @@ void main() {
       await reloadStore();
       expect(Store.i.settings.appTheme, 'light');
       // the terminal's Auto scheme follows the app mode
-      expect(terminalThemeFor('Auto', Brightness.light), terminalThemes['Light']);
-      expect(terminalThemeFor('Auto', Brightness.dark), terminalThemes['Termius']);
+      expect(terminalThemeFor('Auto', Brightness.light), terminalThemes['Paper Light']);
+      expect(terminalThemeFor('Auto', Brightness.dark), terminalThemes['Original']);
     });
   });
 

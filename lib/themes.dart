@@ -148,18 +148,59 @@ TerminalTheme _mk({
   );
 }
 
+/// Terminal colour schemes (well-known public palettes). The names are shown
+/// as-is in every language.
 final Map<String, TerminalTheme> terminalThemes = {
-  'Termius': _mk(bg: const Color(0xFF141729), fg: const Color(0xFF21B568), selection: const Color(0x663D8BFF)),
-  'Ocean': _mk(bg: const Color(0xFF0F1424), fg: const Color(0xFFD6DEEB), cursor: const Color(0xFF7FDBCA)),
-  'Dracula': _mk(bg: const Color(0xFF282A36), fg: const Color(0xFFF8F8F2), ansi: const [
+  'Original': _mk(bg: const Color(0xFF141729), fg: const Color(0xFF21B568), selection: const Color(0x663D8BFF)),
+  'Dracula': _mk(bg: const Color(0xFF282A36), fg: const Color(0xFFF8F8F2), cursor: const Color(0xFFFF79C6), ansi: const [
     Color(0xFF21222C), Color(0xFFFF5555), Color(0xFF50FA7B), Color(0xFFF1FA8C),
     Color(0xFFBD93F9), Color(0xFFFF79C6), Color(0xFF8BE9FD), Color(0xFFF8F8F2),
     Color(0xFF6272A4), Color(0xFFFF6E6E), Color(0xFF69FF94), Color(0xFFFFFFA5),
     Color(0xFFD6ACFF), Color(0xFFFF92DF), Color(0xFFA4FFFF), Color(0xFFFFFFFF),
   ]),
-  'Solarized': _mk(bg: const Color(0xFF002B36), fg: const Color(0xFF93A1A1)),
-  'Monokai': _mk(bg: const Color(0xFF272822), fg: const Color(0xFFF8F8F2)),
-  'Light': _mk(bg: const Color(0xFFFFFFFF), fg: const Color(0xFF24292F), ansi: const [
+  'Tokyo Night': _mk(bg: const Color(0xFF1A1B26), fg: const Color(0xFFC0CAF5), cursor: const Color(0xFF7AA2F7), ansi: const [
+    Color(0xFF15161E), Color(0xFFF7768E), Color(0xFF9ECE6A), Color(0xFFE0AF68),
+    Color(0xFF7AA2F7), Color(0xFFBB9AF7), Color(0xFF7DCFFF), Color(0xFFA9B1D6),
+    Color(0xFF414868), Color(0xFFF7768E), Color(0xFF9ECE6A), Color(0xFFE0AF68),
+    Color(0xFF7AA2F7), Color(0xFFBB9AF7), Color(0xFF7DCFFF), Color(0xFFC0CAF5),
+  ]),
+  'One Dark': _mk(bg: const Color(0xFF282C34), fg: const Color(0xFFABB2BF), cursor: const Color(0xFF528BFF), ansi: const [
+    Color(0xFF282C34), Color(0xFFE06C75), Color(0xFF98C379), Color(0xFFE5C07B),
+    Color(0xFF61AFEF), Color(0xFFC678DD), Color(0xFF56B6C2), Color(0xFFABB2BF),
+    Color(0xFF5C6370), Color(0xFFE06C75), Color(0xFF98C379), Color(0xFFE5C07B),
+    Color(0xFF61AFEF), Color(0xFFC678DD), Color(0xFF56B6C2), Color(0xFFFFFFFF),
+  ]),
+  'Catppuccin Mocha': _mk(bg: const Color(0xFF1E1E2E), fg: const Color(0xFFCDD6F4), cursor: const Color(0xFFF5E0DC), ansi: const [
+    Color(0xFF45475A), Color(0xFFF38BA8), Color(0xFFA6E3A1), Color(0xFFF9E2AF),
+    Color(0xFF89B4FA), Color(0xFFF5C2E7), Color(0xFF94E2D5), Color(0xFFBAC2DE),
+    Color(0xFF585B70), Color(0xFFF38BA8), Color(0xFFA6E3A1), Color(0xFFF9E2AF),
+    Color(0xFF89B4FA), Color(0xFFF5C2E7), Color(0xFF94E2D5), Color(0xFFA6ADC8),
+  ]),
+  'Monokai': _mk(bg: const Color(0xFF272822), fg: const Color(0xFFF8F8F2), cursor: const Color(0xFFF8F8F0), ansi: const [
+    Color(0xFF272822), Color(0xFFF92672), Color(0xFFA6E22E), Color(0xFFF4BF75),
+    Color(0xFF66D9EF), Color(0xFFAE81FF), Color(0xFFA1EFE4), Color(0xFFF8F8F2),
+    Color(0xFF75715E), Color(0xFFF92672), Color(0xFFA6E22E), Color(0xFFF4BF75),
+    Color(0xFF66D9EF), Color(0xFFAE81FF), Color(0xFFA1EFE4), Color(0xFFF9F8F5),
+  ]),
+  'Nord': _mk(bg: const Color(0xFF2E3440), fg: const Color(0xFFD8DEE9), cursor: const Color(0xFFD8DEE9), ansi: const [
+    Color(0xFF3B4252), Color(0xFFBF616A), Color(0xFFA3BE8C), Color(0xFFEBCB8B),
+    Color(0xFF81A1C1), Color(0xFFB48EAD), Color(0xFF88C0D0), Color(0xFFE5E9F0),
+    Color(0xFF4C566A), Color(0xFFBF616A), Color(0xFFA3BE8C), Color(0xFFEBCB8B),
+    Color(0xFF81A1C1), Color(0xFFB48EAD), Color(0xFF8FBCBB), Color(0xFFECEFF4),
+  ]),
+  'Gruvbox Dark': _mk(bg: const Color(0xFF282828), fg: const Color(0xFFEBDBB2), cursor: const Color(0xFFEBDBB2), ansi: const [
+    Color(0xFF282828), Color(0xFFCC241D), Color(0xFF98971A), Color(0xFFD79921),
+    Color(0xFF458588), Color(0xFFB16286), Color(0xFF689D6A), Color(0xFFA89984),
+    Color(0xFF928374), Color(0xFFFB4934), Color(0xFFB8BB26), Color(0xFFFABD2F),
+    Color(0xFF83A598), Color(0xFFD3869B), Color(0xFF8EC07C), Color(0xFFEBDBB2),
+  ]),
+  'Solarized Dark': _mk(bg: const Color(0xFF002B36), fg: const Color(0xFF93A1A1), cursor: const Color(0xFF93A1A1), ansi: const [
+    Color(0xFF073642), Color(0xFFDC322F), Color(0xFF859900), Color(0xFFB58900),
+    Color(0xFF268BD2), Color(0xFFD33682), Color(0xFF2AA198), Color(0xFFEEE8D5),
+    Color(0xFF586E75), Color(0xFFCB4B16), Color(0xFF586E75), Color(0xFF657B83),
+    Color(0xFF839496), Color(0xFF6C71C4), Color(0xFF93A1A1), Color(0xFFFDF6E3),
+  ]),
+  'Paper Light': _mk(bg: const Color(0xFFFBFAF6), fg: const Color(0xFF24292F), cursor: const Color(0xFF0550AE), ansi: const [
     Color(0xFF24292F), Color(0xFFCF222E), Color(0xFF116329), Color(0xFF9A6700),
     Color(0xFF0550AE), Color(0xFF8250DF), Color(0xFF1B7C83), Color(0xFF6E7781),
     Color(0xFF57606A), Color(0xFFA40E26), Color(0xFF1A7F37), Color(0xFF7D4E00),
@@ -167,17 +208,37 @@ final Map<String, TerminalTheme> terminalThemes = {
   ]),
 };
 
+/// Names used by older versions, mapped to the scheme that replaced them.
+const Map<String, String> legacyTerminalThemes = {
+  'Termius': 'Original',
+  'Ocean': 'Tokyo Night',
+  'Solarized': 'Solarized Dark',
+  'Light': 'Paper Light',
+};
+
 /// Name of the terminal colour scheme that follows the app theme.
 const autoTerminalTheme = 'Auto';
 
-/// The terminal colours to use for the [name] setting in the given app mode.
-/// 'Auto' is Termius navy in dark mode and the Light scheme in light mode.
-TerminalTheme terminalThemeFor(String name, Brightness mode) {
-  if (name == autoTerminalTheme || !terminalThemes.containsKey(name)) {
-    return terminalThemes[mode == Brightness.light ? 'Light' : 'Termius']!;
-  }
-  return terminalThemes[name]!;
+/// The scheme name a saved setting refers to ('Auto' when unknown).
+String canonicalTerminalTheme(String name) {
+  final n = legacyTerminalThemes[name] ?? name;
+  return terminalThemes.containsKey(n) ? n : autoTerminalTheme;
 }
+
+/// The terminal colours to use for the [name] setting in the given app mode.
+/// 'Auto' is Original in dark mode and Paper Light in light mode.
+TerminalTheme terminalThemeFor(String name, Brightness mode) {
+  final n = canonicalTerminalTheme(name);
+  if (n == autoTerminalTheme) return terminalThemes[mode == Brightness.light ? 'Paper Light' : 'Original']!;
+  return terminalThemes[n]!;
+}
+
+/// Cursor setting ('block' | 'bar' | 'underline') as an xterm cursor type.
+TerminalCursorType cursorTypeFor(String setting) => switch (setting) {
+      'underline' => TerminalCursorType.underline,
+      'bar' => TerminalCursorType.verticalBar,
+      _ => TerminalCursorType.block,
+    };
 
 /// App theme for [mode]. [rtlFont] uses Vazirmatn (fa/ar); other languages use
 /// the platform font, with Vazirmatn only as a fallback for Persian/Arabic text
