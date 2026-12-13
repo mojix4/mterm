@@ -121,7 +121,7 @@ void main() {
     expect(procs.any((p) => p.pid == pid), isFalse);
 
     final audit = parseAudit((await c.run(auditCommand, timeout: const Duration(seconds: 60))).output, sshPort: sshPort);
-    expect(audit.map((e) => e.id), ['rootLogin', 'passwordAuth', 'firewall', 'fail2ban', 'updates']);
+    expect(audit.map((e) => e.id), ['rootLogin', 'passwordAuth', 'firewall', 'fail2ban', 'updates', 'sslExpiry', 'pqKex']);
 
     final svc = parseServices((await c.run(servicesCommand)).output);
     expect(svc.hasDocker, Process.runSync('sh', ['-c', 'command -v docker']).exitCode == 0);
