@@ -177,6 +177,7 @@ const Map<String, String> ar = {
   'upToDate': 'لديك أحدث إصدار (v{v})',
   'updateAvailable': 'الإصدار v{v} متاح',
   'updateBody': 'إصدارك الحالي v{cur}. نزّل الإصدار الجديد وثبّته؛ ستبقى خوادمك وكلمات المرور.',
+  'whatsNew': 'ما الجديد',
   'download': 'تنزيل',
 
   // files, forwarding, keys, backup, logs (2026-11)

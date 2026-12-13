@@ -176,6 +176,7 @@ const Map<String, String> zh = {
   'upToDate': '已是最新版本 (v{v})',
   'updateAvailable': '有新版本 v{v}',
   'updateBody': '当前版本 v{cur}。下载并安装新版本，服务器和密码会保留。',
+  'whatsNew': '新功能',
   'download': '下载',
 
   // files, forwarding, keys, backup, logs (2026-11)

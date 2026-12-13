@@ -178,6 +178,7 @@ const Map<String, String> fa = {
   'upToDate': 'آخرین نسخه را دارید (v{v})',
   'updateAvailable': 'نسخهٔ v{v} آماده است',
   'updateBody': 'نسخهٔ فعلی شما v{cur} است. نسخهٔ جدید را دانلود و نصب کنید؛ سرورها و رمزها حفظ می\u200cشوند.',
+  'whatsNew': 'تازه‌ها',
   'download': 'دانلود',
 
   // files, forwarding, keys, backup, logs (2026-11)

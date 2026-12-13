@@ -178,6 +178,7 @@ const Map<String, String> ru = {
   'upToDate': 'У вас последняя версия (v{v})',
   'updateAvailable': 'Доступна версия v{v}',
   'updateBody': 'У вас v{cur}. Скачайте и установите новую версию; серверы и пароли сохранятся.',
+  'whatsNew': 'Что нового',
   'download': 'Скачать',
 
   // files, forwarding, keys, backup, logs (2026-11)

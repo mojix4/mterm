@@ -178,6 +178,7 @@ const Map<String, String> tr = {
   'upToDate': 'En son sürümü kullanıyorsunuz (v{v})',
   'updateAvailable': 'v{v} sürümü mevcut',
   'updateBody': 'Sizdeki sürüm v{cur}. Yeni sürümü indirip kurun; sunucularınız ve parolalarınız korunur.',
+  'whatsNew': 'Yenilikler',
   'download': 'İndir',
 
   // files, forwarding, keys, backup, logs (2026-11)

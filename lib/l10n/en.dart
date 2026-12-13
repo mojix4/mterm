@@ -203,6 +203,7 @@ const Map<String, String> en = {
   'upToDate': 'You have the latest version (v{v})',
   'updateAvailable': 'Version v{v} is available',
   'updateBody': 'You have v{cur}. Download and install the new version; your servers and passwords stay.',
+  'whatsNew': 'What\'s new',
   'download': 'Download',
 
   // files, forwarding, keys, backup, logs (2026-11)

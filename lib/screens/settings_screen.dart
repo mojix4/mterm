@@ -494,7 +494,46 @@ Future<void> checkForUpdate(BuildContext context) async {
     toast(context, s.f('upToDate', {'v': appVersion}));
     return;
   }
-  final go = await confirm(context, s.f('updateAvailable', {'v': info.version}),
-      s.f('updateBody', {'cur': appVersion}), ok: s['download']);
+  final go = await showUpdateDialog(context, info);
   if (go) launchUrl(Uri.parse(info.downloadUrl), mode: LaunchMode.externalApplication);
+}
+
+/// "Version vX is available" with the release notes (in the app language when
+/// the release has them). True when the user taps Download.
+Future<bool> showUpdateDialog(BuildContext context, UpdateInfo info) async {
+  final s = S.of(context);
+  final p = context.pal;
+  final notes = releaseNotesFor(info.notes, s.code);
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(s.f('updateAvailable', {'v': info.version})),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.5),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(s.f('updateBody', {'cur': appVersion})),
+            if (notes.text.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(s['whatsNew'], style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(notes.text,
+                  key: const ValueKey('update-notes'),
+                  textDirection: notes.rtl ? TextDirection.rtl : TextDirection.ltr,
+                  style: TextStyle(color: p.muted, height: 1.45)),
+            ],
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(s['cancel'])),
+        TextButton(
+          key: const ValueKey('update-download'),
+          onPressed: () => Navigator.pop(c, true),
+          child: Text(s['download'], style: TextStyle(color: p.accent, fontWeight: FontWeight.w700)),
+        ),
+      ],
+    ),
+  );
+  return r ?? false;
 }

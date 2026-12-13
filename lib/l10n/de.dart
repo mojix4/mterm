@@ -179,6 +179,7 @@ const Map<String, String> de = {
   'upToDate': 'Du hast die neueste Version (v{v})',
   'updateAvailable': 'Version v{v} ist verfügbar',
   'updateBody': 'Du hast v{cur}. Lade die neue Version herunter und installiere sie; Server und Passwörter bleiben erhalten.',
+  'whatsNew': 'Neuigkeiten',
   'download': 'Herunterladen',
 
   // files, forwarding, keys, backup, logs (2026-11)
