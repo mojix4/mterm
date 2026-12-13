@@ -43,10 +43,16 @@ void main() {
     expect(
         cmds['kariz'], r'bash <(curl -fsSL https://raw.githubusercontent.com/Erfan-XRay/Kariz/main/scripts/kariz.sh)');
     expect(cmds['backpack'], r'bash <(curl -fsSL https://raw.githubusercontent.com/AminMGMT/BackPack/main/install.sh)');
-    expect(builtinCommands, hasLength(16));
-    // installers (panels, tunnels) and reboot ask first
+    expect(builtinCommands, hasLength(38));
+    expect(builtinCommands.map((c) => c.id).toSet(), hasLength(38), reason: 'unique ids');
+    // installers (panels, tunnels), reboot and the deleting cleanups ask first
+    const destructive = {'reboot', 'dockerPrune', 'vacuumLogs', 'autoUpdates'};
     for (final c in builtinCommands) {
-      expect(c.confirm, c.category != 'server' || c.id == 'reboot', reason: c.id);
+      expect(builtinCategories, contains(c.category), reason: c.id);
+      expect(c.confirm, c.category == 'panels' || c.category == 'tunnels' || destructive.contains(c.id), reason: c.id);
     }
+    // every category in the order the Commands tab shows them
+    expect(builtinCategories,
+        ['system', 'storage', 'network', 'docker', 'security', 'logs', 'updates', 'panels', 'tunnels']);
   });
 }

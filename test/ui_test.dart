@@ -712,7 +712,8 @@ void main() {
       await setSize(t, phone);
       await launch(t);
       await openReady(t);
-      expect(find.text('سرور'), findsWidgets);
+      expect(find.text('سیستم'), findsWidgets);
+      expect(find.byKey(const ValueKey('cat-desc-system')), findsOneWidget);
       expect(find.text(builtinCommands.first.cmd), findsOneWidget);
       final before = Store.i.snippets.length;
 

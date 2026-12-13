@@ -34,6 +34,9 @@ List<String> l10nProblems() {
     final cats = builtinCategoryNames[code];
     for (final c in builtinCategories) {
       if (cats?[c] == null) out.add('$code: missing builtin category "$c"');
+      if ((builtinCategoryDescriptions[code]?[c] ?? '').trim().isEmpty) {
+        out.add('$code: missing builtin category description "$c"');
+      }
     }
     final texts = builtinText[code];
     for (final c in builtinCommands) {
