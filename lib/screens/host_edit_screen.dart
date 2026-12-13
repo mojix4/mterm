@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../device_files.dart';
 import '../keys.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../privacy.dart';
+import '../ssh_config.dart';
 import '../store.dart';
 import '../themes.dart';
 import 'common.dart';
+import 'ssh_config_import_screen.dart';
 
 class HostEditScreen extends StatefulWidget {
   const HostEditScreen({super.key, this.host, this.duplicate = false});
@@ -134,6 +137,56 @@ class _HostEditScreenState extends State<HostEditScreen> {
     setState(() => key.text = t);
   }
 
+  /// Reads a private key from a file on the device (OpenSSH / PEM / PuTTY).
+  Future<void> _importKeyFile() async {
+    final s = S.of(context);
+    final f = await pickFromDevice();
+    if (f == null || !mounted) return;
+    try {
+      final bytes = f.bytes ?? await readLocalFile(f.path!);
+      if (bytes.length > 64 * 1024) throw const FormatException('too large');
+      final t = String.fromCharCodes(bytes).trim();
+      final (fmt, _) = detectKeyFormat(t);
+      if (fmt == KeyFormat.none || fmt == KeyFormat.unknown || fmt == KeyFormat.publicKey) {
+        toast(context, s['keyFileInvalid']);
+        return;
+      }
+      setState(() => key.text = t);
+    } catch (_) {
+      if (mounted) toast(context, s['keyFileInvalid']);
+    }
+  }
+
+  /// One line under the key field: what was pasted and what it still needs.
+  Widget _keyInfo(S s, Palette p) {
+    final (fmt, enc) = detectKeyFormat(key.text);
+    if (fmt == KeyFormat.none) return const SizedBox.shrink();
+    final (text, ok) = switch (fmt) {
+      KeyFormat.openssh => (s['keyFmtOpenssh'], true),
+      KeyFormat.pemRsa => (s['keyFmtRsa'], true),
+      KeyFormat.pemEc => (s['keyFmtEc'], true),
+      KeyFormat.publicKey => (s['keyFmtPublic'], false),
+      KeyFormat.putty => (s['keyFmtPutty'], false),
+      KeyFormat.pemDsa || KeyFormat.pkcs8 || KeyFormat.pkcs8Encrypted => (s['keyFmtConvert'], false),
+      _ => (s['invalidKey'], false),
+    };
+    final needPass = ok && enc && passphrase.text.isEmpty;
+    return Padding(
+      key: const ValueKey('key-info'),
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(ok ? (needPass ? Icons.lock_outline : Icons.check_circle_outline) : Icons.warning_amber_rounded,
+            size: 16, color: ok ? (needPass ? p.amber : p.green) : p.red),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+              [text, if (ok && enc) needPass ? s['keyNeedsPassphrase'] : s['keyEncrypted']].join(' · '),
+              style: TextStyle(fontSize: 12, color: ok ? p.muted : p.red)),
+        ),
+      ]),
+    );
+  }
+
   Future<void> _generateKey() async {
     final s = S.of(context);
     if (key.text.trim().isNotEmpty &&
@@ -192,6 +245,20 @@ class _HostEditScreenState extends State<HostEditScreen> {
       body: Form(
         key: form,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+          if (widget.host == null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const ValueKey('import-ssh-config'),
+                onPressed: () async {
+                  final n = await Navigator.of(context)
+                      .push<int>(MaterialPageRoute(builder: (_) => const SshConfigImportScreen()));
+                  if ((n ?? 0) > 0 && context.mounted) Navigator.of(context).pop();
+                },
+                icon: const Icon(Icons.download_for_offline_outlined, size: 18),
+                label: Text(s['sshcfgTitle']),
+              ),
+            ),
           TextFormField(controller: label, decoration: _dec(s['labelOptional'], hint: s['labelHint'])),
           const SizedBox(height: 12),
           Row(children: [
@@ -264,7 +331,9 @@ class _HostEditScreenState extends State<HostEditScreen> {
               decoration: _dec(s['privateKey'], hint: '-----BEGIN OPENSSH PRIVATE KEY-----'),
               validator: (v) =>
                   auth == 'key' && !(v ?? '').contains('PRIVATE KEY') ? s['invalidKey'] : null,
+              onChanged: (_) => setState(() {}),
             ),
+            _keyInfo(s, p),
             Wrap(alignment: WrapAlignment.end, spacing: 4, children: [
               TextButton.icon(
                   key: const ValueKey('generate-key'),
@@ -278,12 +347,18 @@ class _HostEditScreenState extends State<HostEditScreen> {
                   label: Text(s['publicKey'])),
               TextButton.icon(
                   onPressed: _pasteKey, icon: const Icon(Icons.content_paste), label: Text(s['pasteKey'])),
+              TextButton.icon(
+                  key: const ValueKey('import-key-file'),
+                  onPressed: _importKeyFile,
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: Text(s['importKeyFile'])),
             ]),
             TextFormField(
               controller: passphrase,
               textDirection: ltr,
               obscureText: true,
               decoration: _dec(s['keyPassphrase']),
+              onChanged: (_) => setState(() {}),
             ),
           ],
           const SizedBox(height: 22),

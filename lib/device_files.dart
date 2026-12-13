@@ -63,3 +63,6 @@ Future<void> Function(String name, String text) shareText = (name, text) async {
   await f.writeAsString(text);
   await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'text/markdown')]));
 };
+
+/// Bytes of a local file picked with [pickFromDevice] (replaceable in tests).
+Future<Uint8List> Function(String path) readLocalFile = (path) => File(path).readAsBytes();

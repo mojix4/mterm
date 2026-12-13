@@ -8,6 +8,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 
 import '../device_files.dart';
+import '../editor_tools.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../privacy.dart';
@@ -290,7 +291,7 @@ class SftpBrowserState extends State<SftpBrowser> {
     }
     if (!mounted) return;
     await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => TextEditorScreen(fs: fs!, path: p, initial: text!)));
+        .push(MaterialPageRoute(builder: (_) => TextEditorScreen(fs: fs!, path: p, initial: text!, hostId: widget.host.id)));
     await refresh();
   }
 
@@ -456,33 +457,99 @@ class SftpBrowserState extends State<SftpBrowser> {
   }
 }
 
-/// Simple editor for small remote text files.
+/// Editor for small remote text files: find / replace, undo / redo, and a
+/// local snapshot of the server's version before every save.
 class TextEditorScreen extends StatefulWidget {
-  const TextEditorScreen({super.key, required this.fs, required this.path, required this.initial});
-  final RemoteFs fs;
+  const TextEditorScreen(
+      {super.key, this.fs, required this.path, required this.initial, this.hostId = '', this.writer});
+  final RemoteFs? fs;
   final String path;
   final String initial;
+
+  /// Snapshots are kept per server.
+  final String hostId;
+
+  /// Test hook: writes the file instead of [fs].
+  final Future<void> Function(String path, String text)? writer;
   @override
   State<TextEditorScreen> createState() => _TextEditorScreenState();
 }
 
 class _TextEditorScreenState extends State<TextEditorScreen> {
   late final c = TextEditingController(text: widget.initial);
+  final undo = UndoHistoryController();
+  final focus = FocusNode();
+  final findCtl = TextEditingController(), replCtl = TextEditingController();
   late String saved = widget.initial;
   bool saving = false;
+  bool finding = false;
+  bool caseSensitive = false;
+  List<int> matches = const [];
+  int current = -1;
 
   bool get dirty => c.text != saved;
 
   @override
   void initState() {
     super.initState();
-    c.addListener(() => setState(() {}));
+    c.addListener(_changed);
+    findCtl.addListener(_search);
+  }
+
+  void _changed() {
+    if (finding) {
+      _search(keepCurrent: true);
+    } else {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
     c.dispose();
+    undo.dispose();
+    focus.dispose();
+    findCtl.dispose();
+    replCtl.dispose();
     super.dispose();
+  }
+
+  void _search({bool keepCurrent = false}) {
+    final m = findMatches(c.text, findCtl.text, caseSensitive: caseSensitive);
+    setState(() {
+      matches = m;
+      if (m.isEmpty) {
+        current = -1;
+      } else if (!keepCurrent || current < 0 || current >= m.length) {
+        current = nextMatch(m, c.selection.isValid ? c.selection.start : 0);
+      }
+    });
+  }
+
+  void _select(int i) {
+    if (matches.isEmpty) return;
+    final n = (i + matches.length) % matches.length;
+    setState(() => current = n);
+    c.selection = TextSelection(baseOffset: matches[n], extentOffset: matches[n] + findCtl.text.length);
+  }
+
+  void _replaceOne() {
+    if (current < 0 || matches.isEmpty) return;
+    final at = matches[current], q = findCtl.text;
+    final t = c.text;
+    c.value = TextEditingValue(
+        text: t.replaceRange(at, at + q.length, replCtl.text),
+        selection: TextSelection.collapsed(offset: at + replCtl.text.length));
+    _search();
+    if (matches.isNotEmpty) _select(nextMatch(matches, at + replCtl.text.length));
+  }
+
+  void _replaceAll() {
+    final (t, n) = replaceAllMatches(c.text, findCtl.text, replCtl.text, caseSensitive: caseSensitive);
+    if (n == 0) return;
+    c.value = TextEditingValue(text: t, selection: const TextSelection.collapsed(offset: 0));
+    _search();
+    toast(context, S.of(context).f('replacedN', {'n': S.of(context).num(n)}));
   }
 
   Future<bool> save() async {
@@ -490,7 +557,13 @@ class _TextEditorScreenState extends State<TextEditorScreen> {
     setState(() => saving = true);
     try {
       final t = c.text;
-      await widget.fs.writeTextAtomic(widget.path, t);
+      // keep the version that is about to be overwritten on this device
+      try {
+        await takeSnapshot(widget.hostId, widget.path, saved);
+      } catch (e) {
+        debugPrint('snapshot failed: $e');
+      }
+      await (widget.writer ?? widget.fs!.writeTextAtomic)(widget.path, t);
       saved = t;
       if (mounted) toast(context, s['fileSaved']);
       return true;
@@ -500,6 +573,121 @@ class _TextEditorScreenState extends State<TextEditorScreen> {
     } finally {
       if (mounted) setState(() => saving = false);
     }
+  }
+
+  Future<void> _snapshots() async {
+    final s = S.of(context);
+    final p = context.pal;
+    final list = await listSnapshots(widget.hostId, widget.path);
+    if (!mounted) return;
+    final pick = await showModalBottomSheet<Snapshot>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
+              child: Text(s['snapshots'], style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+              child: Text(s['snapshotsHint'], style: TextStyle(color: p.muted, fontSize: 12.5)),
+            ),
+            if (list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(s['snapshotsNone'], textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
+              ),
+            for (final (i, sn) in list.indexed)
+              ListTile(
+                key: ValueKey('snap-$i'),
+                leading: const Icon(Icons.history),
+                title: Ltr(sn.time.toLocal().toString().substring(0, 19), style: const TextStyle(fontSize: 14)),
+                subtitle: Ltr(formatSize(sn.size), style: TextStyle(color: p.muted, fontSize: 12)),
+                trailing: Text(s['restore'], style: TextStyle(color: p.accent, fontWeight: FontWeight.w700)),
+                onTap: () => Navigator.pop(ctx, sn),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final text = await pick.file.readAsString();
+    c.value = TextEditingValue(text: text, selection: const TextSelection.collapsed(offset: 0));
+    if (mounted) toast(context, s['snapshotLoaded']);
+  }
+
+  Widget _findBar(S s, Palette p) {
+    final has = findCtl.text.isNotEmpty;
+    final count = !has ? '' : (matches.isEmpty ? s['findNone'] : '${s.num(current + 1)}/${s.num(matches.length)}');
+    return Material(
+      color: p.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('find-field'),
+                controller: findCtl,
+                autofocus: true,
+                textDirection: TextDirection.ltr,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13),
+                decoration: InputDecoration(isDense: true, hintText: s['findHint'], suffixText: count),
+                onSubmitted: (_) => _select(current + 1),
+              ),
+            ),
+            IconButton(
+                key: const ValueKey('find-case'),
+                tooltip: s['matchCase'],
+                isSelected: caseSensitive,
+                icon: Icon(Icons.text_fields, color: caseSensitive ? p.accent : p.muted),
+                onPressed: () {
+                  caseSensitive = !caseSensitive;
+                  _search();
+                }),
+            IconButton(
+                key: const ValueKey('find-prev'),
+                tooltip: s['findPrev'],
+                icon: const Icon(Icons.keyboard_arrow_up),
+                onPressed: matches.isEmpty ? null : () => _select(current - 1)),
+            IconButton(
+                key: const ValueKey('find-next'),
+                tooltip: s['findNext'],
+                icon: const Icon(Icons.keyboard_arrow_down),
+                onPressed: matches.isEmpty ? null : () => _select(current + 1)),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('replace-field'),
+                controller: replCtl,
+                textDirection: TextDirection.ltr,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13),
+                decoration: InputDecoration(isDense: true, hintText: s['replaceWith']),
+              ),
+            ),
+            IconButton(
+                key: const ValueKey('replace-one'),
+                tooltip: s['replace'],
+                icon: const Icon(Icons.find_replace),
+                onPressed: matches.isEmpty ? null : _replaceOne),
+            IconButton(
+                key: const ValueKey('replace-all'),
+                tooltip: s['replaceAll'],
+                icon: const Icon(Icons.done_all),
+                onPressed: matches.isEmpty ? null : _replaceAll),
+          ]),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -521,36 +709,76 @@ class _TextEditorScreenState extends State<TextEditorScreen> {
           titleSpacing: 0,
           title: Ltr(widget.path.split('/').last, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           actions: [
-            TextButton(
-              key: const ValueKey('editor-save'),
-              onPressed: saving || !dirty ? null : save,
-              child: Text(s['save'], style: const TextStyle(fontWeight: FontWeight.w700)),
+            ValueListenableBuilder<UndoHistoryValue>(
+              valueListenable: undo,
+              builder: (_, v, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                    key: const ValueKey('editor-undo'),
+                    tooltip: s['undo'],
+                    icon: const Icon(Icons.undo),
+                    onPressed: v.canUndo ? undo.undo : null),
+                IconButton(
+                    key: const ValueKey('editor-redo'),
+                    tooltip: s['redo'],
+                    icon: const Icon(Icons.redo),
+                    onPressed: v.canRedo ? undo.redo : null),
+              ]),
             ),
-            const SizedBox(width: 8),
+            IconButton(
+              key: const ValueKey('editor-find'),
+              tooltip: s['findReplace'],
+              isSelected: finding,
+              icon: Icon(Icons.find_replace, color: finding ? p.accent : null),
+              onPressed: () => setState(() {
+                finding = !finding;
+                if (finding) _search();
+              }),
+            ),
+            PopupMenuButton<String>(
+              key: const ValueKey('editor-menu'),
+              onSelected: (v) => _snapshots(),
+              itemBuilder: (_) => [
+                PopupMenuItem(key: const ValueKey('editor-snapshots'), value: 'snap', child: Text(s['snapshots'])),
+              ],
+            ),
+            IconButton(
+              key: const ValueKey('editor-save'),
+              tooltip: s['save'],
+              icon: Icon(Icons.save_outlined, color: saving || !dirty ? null : p.accent),
+              onPressed: saving || !dirty ? null : save,
+            ),
+            const SizedBox(width: 4),
           ],
         ),
-        body: Directionality(
-          textDirection: TextDirection.ltr,
-          child: TextField(
-            key: const ValueKey('editor-field'),
-            controller: c,
-            expands: true,
-            maxLines: null,
-            minLines: null,
-            autocorrect: false,
-            enableSuggestions: false,
-            keyboardType: TextInputType.multiline,
-            textAlignVertical: TextAlignVertical.top,
-            style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13, color: p.text),
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              contentPadding: EdgeInsets.all(12),
+        body: Column(children: [
+          if (finding) _findBar(s, p),
+          Expanded(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: TextField(
+                key: const ValueKey('editor-field'),
+                controller: c,
+                focusNode: focus,
+                undoController: undo,
+                expands: true,
+                maxLines: null,
+                minLines: null,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.multiline,
+                textAlignVertical: TextAlignVertical.top,
+                style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13, color: p.text),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.all(12),
+                ),
+              ),
             ),
           ),
-        ),
+        ]),
       ),
     );
   }
