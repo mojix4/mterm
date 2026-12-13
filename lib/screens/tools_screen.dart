@@ -1,12 +1,19 @@
 // Per-server Tools (ابزارها): live status, processes, services (systemd +
-// Docker), open ports and a read-only security check. Agentless: every tab
-// runs plain shell commands over SSH exec (see lib/server_tools.dart).
+// Docker), open ports, a read-only security check, and (tools_more.dart)
+// Docker, Cron, Domains & SSL and History. Agentless: every tab runs plain
+// shell commands over SSH exec (see lib/server_tools.dart and friends).
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../cron_tools.dart';
+import '../device_files.dart';
+import '../docker_tools.dart';
+import '../domain_tools.dart';
+import '../history_tools.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../privacy.dart';
@@ -15,6 +22,9 @@ import '../session.dart';
 import '../themes.dart';
 import '../tool_conn.dart';
 import 'common.dart';
+
+part 'tools_docker.dart';
+part 'tools_more.dart';
 
 /// Opens the Tools screen for [h]. With a live [session] its connection is reused.
 Future<void> openTools(BuildContext context, Host h, {TermSession? session, int tab = 0}) =>
@@ -46,15 +56,51 @@ class ServerToolsScreen extends StatefulWidget {
   State<ServerToolsScreen> createState() => _ServerToolsScreenState();
 }
 
-class _ServerToolsScreenState extends State<ServerToolsScreen> {
+/// Probe run once when Tools opens: which optional tabs apply.
+const toolsCapsCommand = 'command -v docker >/dev/null 2>&1 && echo HAS_DOCKER=1 || echo HAS_DOCKER=0';
+
+class _ServerToolsScreenState extends State<ServerToolsScreen> with TickerProviderStateMixin {
   late final conn = widget.conn ??
       ToolConn(widget.host,
       session: widget.session,
       hostKeyPrompt: widget.keyPrompt ?? hostKeyPrompt,
       passwordPrompt: widget.pwPrompt ?? passwordPrompt);
 
+  bool docker = false;
+  late List<String> tabs = _tabs();
+  late TabController tc = TabController(
+      length: tabs.length, initialIndex: widget.initialTab.clamp(0, tabs.length - 1).toInt(), vsync: this);
+
+  /// Tab ids in order; the Docker tab only when the server has docker.
+  List<String> _tabs() =>
+      ['status', 'procs', 'services', 'ports', 'security', if (docker) 'docker', 'cron', 'domains', 'history'];
+
+  @override
+  void initState() {
+    super.initState();
+    _probe();
+  }
+
+  Future<void> _probe() async {
+    try {
+      final r = await conn.run(toolsCapsCommand, timeout: const Duration(seconds: 20));
+      if (!mounted || !r.output.contains('HAS_DOCKER=1')) return;
+      final cur = tabs[tc.index];
+      setState(() {
+        docker = true;
+        tabs = _tabs();
+        final old = tc;
+        tc = TabController(length: tabs.length, initialIndex: tabs.indexOf(cur), vsync: this);
+        WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      });
+    } catch (_) {
+      // the tabs themselves show connection errors
+    }
+  }
+
   @override
   void dispose() {
+    tc.dispose();
     conn.close();
     super.dispose();
   }
@@ -63,41 +109,50 @@ class _ServerToolsScreenState extends State<ServerToolsScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final p = context.pal;
-    return DefaultTabController(
-      length: 5,
-      initialIndex: widget.initialTab,
-      child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 0,
-          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s['tools'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Ltr(hostTitle(widget.host), style: TextStyle(fontSize: 12, color: p.muted)),
-          ]),
-          bottom: TabBar(
-            key: const ValueKey('tools-tabs'),
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-            labelColor: p.accent,
-            indicatorColor: p.accent,
-            unselectedLabelColor: p.muted,
-            tabs: [
-              Tab(key: const ValueKey('tab-status'), text: s['toolsStatus']),
-              Tab(key: const ValueKey('tab-procs'), text: s['toolsProcesses']),
-              Tab(key: const ValueKey('tab-services'), text: s['toolsServices']),
-              Tab(key: const ValueKey('tab-ports'), text: s['toolsPorts']),
-              Tab(key: const ValueKey('tab-security'), text: s['toolsSecurity']),
-            ],
-          ),
-        ),
-        body: TabBarView(children: [
-          StatusTab(conn: conn, every: widget.pollEvery),
-          ProcessesTab(conn: conn),
-          ServicesTab(conn: conn),
-          PortsTab(conn: conn),
-          SecurityTab(conn: conn),
+    String label(String id) => switch (id) {
+          'status' => s['toolsStatus'],
+          'procs' => s['toolsProcesses'],
+          'services' => s['toolsServices'],
+          'ports' => s['toolsPorts'],
+          'security' => s['toolsSecurity'],
+          'docker' => s['toolsDocker'],
+          'cron' => s['toolsCron'],
+          'domains' => s['toolsDomains'],
+          _ => s['toolsHistory'],
+        };
+    Widget page(String id) => switch (id) {
+          'status' => StatusTab(conn: conn, every: widget.pollEvery),
+          'procs' => ProcessesTab(conn: conn),
+          'services' => ServicesTab(conn: conn),
+          'ports' => PortsTab(conn: conn),
+          'security' => SecurityTab(conn: conn),
+          'docker' => DockerTab(conn: conn, session: widget.session),
+          'cron' => CronTab(conn: conn),
+          'domains' => DomainsTab(conn: conn),
+          _ => HistoryTab(conn: conn),
+        };
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(s['tools'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Ltr(hostTitle(widget.host), style: TextStyle(fontSize: 12, color: p.muted)),
         ]),
+        bottom: TabBar(
+          key: const ValueKey('tools-tabs'),
+          controller: tc,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+          labelColor: p.accent,
+          indicatorColor: p.accent,
+          unselectedLabelColor: p.muted,
+          tabs: [for (final id in tabs) Tab(key: ValueKey('tab-$id'), text: label(id))],
+        ),
       ),
+      body: TabBarView(controller: tc, children: [
+        for (final id in tabs) KeyedSubtree(key: ValueKey('page-$id'), child: page(id)),
+      ]),
     );
   }
 }
@@ -1030,6 +1085,8 @@ class _AuditCard extends StatelessWidget {
       'passwordAuth' => s['auditPasswordAuth'],
       'firewall' => s['auditFirewall'],
       'fail2ban' => s['auditFail2ban'],
+      'sslExpiry' => s['auditSslExpiry'],
+      'pqKex' => s['auditPqKex'],
       _ => s['auditUpdates'],
     };
     final info = switch (it.id) {
@@ -1037,6 +1094,8 @@ class _AuditCard extends StatelessWidget {
       'passwordAuth' => s['auditPasswordAuthInfo'],
       'firewall' => s['auditFirewallInfo'],
       'fail2ban' => s['auditFail2banInfo'],
+      'sslExpiry' => s['auditSslExpiryInfo'],
+      'pqKex' => s['auditPqKexInfo'],
       _ => s['auditUpdatesInfo'],
     };
     return Container(

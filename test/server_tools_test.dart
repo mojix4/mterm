@@ -219,8 +219,9 @@ tcp   LISTEN 0      4096                    *:2053             *:*    users:(("x
   group('security audit', () {
     test('hardened server', () {
       final a = parseAudit('ROOTLOGIN=prohibit-password\nPASSAUTH=no\nUFW=active\nFIREWALLD=none\n'
-          'INPUTRULES=12\nINPUTDROP=1\nF2B=installed\nF2BACTIVE=active\nPKG=apt\nSECUPD=0\nAUDIT_END\n');
-      expect(a.map((e) => e.id), ['rootLogin', 'passwordAuth', 'firewall', 'fail2ban', 'updates']);
+          'INPUTRULES=12\nINPUTDROP=1\nF2B=installed\nF2BACTIVE=active\nPKG=apt\nSECUPD=0\n'
+          'SSHVER=9.9\nKEXMLKEM=1\nKEXSNTRUP=1\nAUDIT_END\n');
+      expect(a.map((e) => e.id), ['rootLogin', 'passwordAuth', 'firewall', 'fail2ban', 'updates', 'sslExpiry', 'pqKex']);
       expect(a.every((e) => e.level == AuditLevel.ok), isTrue, reason: a.map((e) => '${e.id}=${e.value}').join(','));
       expect(a.every((e) => e.fix.isEmpty), isTrue);
     });
@@ -228,7 +229,8 @@ tcp   LISTEN 0      4096                    *:2053             *:*    users:(("x
     test('fresh VPS: everything needs attention, fixes keep the ssh port open', () {
       final a = parseAudit(
           'ROOTLOGIN=yes\nPASSAUTH=yes\nUFW=inactive\nFIREWALLD=none\nINPUTRULES=0\nINPUTDROP=0\n'
-          'F2B=none\nF2BACTIVE=inactive\nPKG=apt\nSECUPD=7\n',
+          'F2B=none\nF2BACTIVE=inactive\nPKG=apt\nSECUPD=7\n'
+          'SSHVER=8.9\nKEXMLKEM=0\nKEXSNTRUP=1\nCERT=old.example.com|Jan  1 00:00:00 2020 GMT\n',
           sshPort: 2222);
       final m = {for (final e in a) e.id: e};
       expect(a.every((e) => e.level == AuditLevel.warn), isTrue);

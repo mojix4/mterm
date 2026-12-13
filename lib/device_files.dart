@@ -54,3 +54,12 @@ bool get canShareFiles => Platform.isAndroid || Platform.isIOS || Platform.isMac
 Future<void> Function(String path) shareFile = (path) async {
   await SharePlus.instance.share(ShareParams(files: [XFile(path)]));
 };
+
+/// Shares [text] as a file called [name] (e.g. the History report .md):
+/// written to the app's temp folder, then the system share sheet.
+Future<void> Function(String name, String text) shareText = (name, text) async {
+  final dir = await Directory.systemTemp.createTemp('mterm');
+  final f = File('${dir.path}${Platform.pathSeparator}$name');
+  await f.writeAsString(text);
+  await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'text/markdown')]));
+};

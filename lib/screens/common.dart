@@ -226,8 +226,10 @@ Future<PasswordAnswer?> passwordPrompt(Host h, {bool wrong = false}) async {
 }
 
 /// Opens a new SSH session to [h] and shows its terminal.
-void openHost(BuildContext context, Host h) {
-  final s = Sessions.i.open(h)..passwordPrompt = passwordPrompt;
+void openHost(BuildContext context, Host h, {String command = ''}) {
+  final s = Sessions.i.open(h)
+    ..passwordPrompt = passwordPrompt
+    ..extraCommand = command;
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(session: s)));
   s.connect(hostKeyPrompt);
 }

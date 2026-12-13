@@ -480,6 +480,15 @@ elif command -v dnf >/dev/null 2>&1; then
   echo PKG=dnf
   echo "SECUPD=$(timeout 25 dnf -q -C updateinfo list --security 2>/dev/null | grep -c .)"
 else echo PKG=none; echo SECUPD=; fi
+V=$( { sshd -V 2>&1; ssh -V 2>&1; } | grep -o 'OpenSSH_[0-9]*\.[0-9]*' | head -n 1 | cut -d_ -f2)
+echo "SSHVER=$V"
+KX=$(ssh -Q kex 2>/dev/null)
+printf '%s\n' "$KX" | grep -q '^mlkem768x25519' && echo KEXMLKEM=1 || echo KEXMLKEM=0
+printf '%s\n' "$KX" | grep -q '^sntrup761x25519' && echo KEXSNTRUP=1 || echo KEXSNTRUP=0
+echo "KEXCFG=$(printf '%s\n' "$T" | awk 'tolower($1)=="kexalgorithms"{print $2; exit}')"
+for c in $(R find /etc/letsencrypt/live -mindepth 2 -maxdepth 2 -name fullchain.pem 2>/dev/null); do
+  echo "CERT=$(basename "$(dirname "$c")")|$(R openssl x509 -enddate -noout -in "$c" 2>/dev/null | cut -d= -f2)"
+done
 echo AUDIT_END
 ''';
 
@@ -513,7 +522,7 @@ Map<String, String> parseKeyValues(String out) {
 
 /// Turns the audit output into checks. [sshPort] is used in the firewall fix
 /// so it never locks the user out of a server on a custom port.
-List<AuditItem> parseAudit(String out, {int sshPort = 22}) {
+List<AuditItem> parseAudit(String out, {int sshPort = 22, DateTime? now}) {
   final v = parseKeyValues(out);
   final items = <AuditItem>[];
   const reload = 'sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd';
@@ -590,7 +599,76 @@ List<AuditItem> parseAudit(String out, {int sshPort = 22}) {
           : pkg == 'dnf'
               ? 'sudo dnf upgrade --security -y'
               : 'sudo apt-get update && sudo apt-get upgrade -y'));
+
+  // local TLS certificates (Let's Encrypt) expiring within 30 days
+  final t = (now ?? DateTime.now()).toUtc();
+  final certs = <(String, int?)>[];
+  for (final line in out.split('\n')) {
+    if (!line.startsWith('CERT=')) continue;
+    final f = line.substring(5).split('|');
+    if (f.first.trim().isEmpty) continue;
+    final end = f.length > 1 ? _opensslDate(f[1]) : null;
+    certs.add((f.first.trim(), end == null ? null : end.difference(t).inHours ~/ 24));
+  }
+  certs.sort((a, b) => (a.$2 ?? -99999).compareTo(b.$2 ?? -99999));
+  final soon = certs.where((c) => c.$2 == null || c.$2! < 30).toList();
+  final certbotFix = pkg == 'dnf'
+      ? 'sudo certbot renew && sudo systemctl enable --now certbot-renew.timer'
+      : 'sudo certbot renew && sudo systemctl enable --now certbot.timer';
+  items.add(AuditItem(
+      'sslExpiry',
+      soon.isEmpty ? AuditLevel.ok : AuditLevel.warn,
+      certs.isEmpty
+          ? 'none in /etc/letsencrypt/live'
+          : (soon.isEmpty ? certs : soon)
+              .take(4)
+              .map((c) => '${c.$1}: ${c.$2 == null ? '?' : (c.$2! < 0 ? 'expired' : '${c.$2} d')}')
+              .join(', '),
+      fix: soon.isEmpty ? '' : certbotFix));
+
+  // OpenSSH post-quantum key exchange (mlkem768x25519-sha256, OpenSSH 9.9+)
+  final ver = v['SSHVER'] ?? '';
+  final mlkem = v['KEXMLKEM'] == '1', sntrup = v['KEXSNTRUP'] == '1';
+  final cfg = (v['KEXCFG'] ?? '').toLowerCase();
+  final cfgBlocks = mlkem && cfg.isNotEmpty && !cfg.contains('mlkem768x25519');
+  final newEnough = _verAtLeast(ver, 9, 9);
+  final pqLevel = ver.isEmpty && !mlkem
+      ? AuditLevel.unknown
+      : (mlkem || newEnough) && !cfgBlocks
+          ? AuditLevel.ok
+          : AuditLevel.warn;
+  final pqValue = [
+    ver.isEmpty ? 'OpenSSH ?' : 'OpenSSH $ver',
+    if (mlkem) 'mlkem768x25519' else if (sntrup) 'sntrup761 only' else 'no PQ kex',
+    if (cfgBlocks) 'disabled in KexAlgorithms',
+  ].join(' · ');
+  items.add(AuditItem('pqKex', pqLevel, pqValue,
+      fix: pqLevel != AuditLevel.warn
+          ? ''
+          : cfgBlocks
+              ? "echo 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,curve25519-sha256@libssh.org' | sudo tee /etc/ssh/sshd_config.d/40-pq-kex.conf && sudo sshd -t && ($reload)"
+              : pkg == 'dnf'
+                  ? 'sudo dnf upgrade -y openssh-server openssh-clients && ($reload)'
+                  : 'sudo apt-get update && sudo apt-get install --only-upgrade -y openssh-server openssh-client && ($reload)'));
   return items;
+}
+
+bool _verAtLeast(String v, int major, int minor) {
+  final m = RegExp(r'^(\d+)\.(\d+)').firstMatch(v);
+  if (m == null) return false;
+  final a = int.parse(m.group(1)!), b = int.parse(m.group(2)!);
+  return a > major || (a == major && b >= minor);
+}
+
+const _mon = {'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6, 'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12};
+
+/// "Mar  3 12:00:00 2027 GMT" → UTC.
+DateTime? _opensslDate(String s) {
+  final m = RegExp(r'([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})').firstMatch(s);
+  final mon = m == null ? null : _mon[m.group(1)];
+  if (m == null || mon == null) return null;
+  return DateTime.utc(int.parse(m.group(6)!), mon, int.parse(m.group(2)!), int.parse(m.group(3)!),
+      int.parse(m.group(4)!), int.parse(m.group(5)!));
 }
 
 // ---------------------------------------------------------------------------

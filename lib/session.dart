@@ -49,6 +49,10 @@ class TermSession extends ChangeNotifier {
 
   /// Set once the "Save this server?" prompt was shown for this session.
   bool saveOffered = false;
+
+  /// Typed after login (after the host's startup command), e.g. the
+  /// `docker exec -it …` of "Shell into container" in Tools > Docker.
+  String extraCommand = '';
   SshLink? _link;
   SSHClient? get _client => _link?.client;
   SSHSession? _shell;
@@ -194,6 +198,14 @@ class TermSession extends ChangeNotifier {
         await firstOutput.future.timeout(const Duration(seconds: 3), onTimeout: () {});
         await Future<void>.delayed(const Duration(milliseconds: 150));
         if (!stale() && status == SessStatus.connected) _send('$startup\r');
+      }
+      final extra = extraCommand.trim();
+      if (extra.isNotEmpty) {
+        if (startup.isEmpty) {
+          await firstOutput.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+        }
+        if (!stale() && status == SessStatus.connected) _send('$extra\r');
       }
     } catch (e) {
       if (stale()) return;
