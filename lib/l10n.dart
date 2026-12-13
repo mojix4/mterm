@@ -58,12 +58,21 @@ class S {
   }
 
   /// Formats [n] with the language's own digits (Persian digits in fa).
-  String num(int n) {
-    if (code != 'fa') return '$n';
+  String num(int n) => digits('$n');
+
+  /// Replaces ASCII digits in [text] with the language's own (fa only).
+  String digits(String text) {
+    if (code != 'fa') return text;
     const d = '۰۱۲۳۴۵۶۷۸۹';
-    return '$n'.split('').map((c) {
+    return text.split('').map((c) {
       final i = c.codeUnitAt(0) - 48;
       return i >= 0 && i <= 9 ? d[i] : c;
     }).join();
+  }
+
+  /// Short ISO-like date ("2026-12-13", Persian digits in fa).
+  String date(DateTime t) {
+    final d = digits('${t.year}-${'${t.month}'.padLeft(2, '0')}-${'${t.day}'.padLeft(2, '0')}');
+    return isRtl ? '\u2066$d\u2069' : d; // keep the digits in order inside RTL text
   }
 }

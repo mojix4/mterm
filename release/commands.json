@@ -1,0 +1,1298 @@
+{
+  "schema": 1,
+  "version": 20261213,
+  "updated": "2026-12-13",
+  "categories": [
+    {
+      "id": "system",
+      "name": {
+        "fa": "سیستم",
+        "en": "System",
+        "ar": "النظام",
+        "tr": "Sistem",
+        "ru": "Система",
+        "de": "System",
+        "fr": "Système",
+        "es": "Sistema",
+        "zh": "系统"
+      },
+      "description": {
+        "fa": "پردازنده، حافظه، سرویس‌ها و ری‌استارت.",
+        "en": "CPU, memory, services and restarts.",
+        "ar": "المعالج والذاكرة والخدمات وإعادة التشغيل.",
+        "tr": "CPU, bellek, servisler ve yeniden başlatma.",
+        "ru": "ЦП, память, службы и перезагрузка.",
+        "de": "CPU, Arbeitsspeicher, Dienste und Neustart.",
+        "fr": "CPU, mémoire, services et redémarrage.",
+        "es": "CPU, memoria, servicios y reinicio.",
+        "zh": "CPU、内存、服务和重启。"
+      }
+    },
+    {
+      "id": "storage",
+      "name": {
+        "fa": "فضای ذخیره",
+        "en": "Storage",
+        "ar": "التخزين",
+        "tr": "Depolama",
+        "ru": "Хранилище",
+        "de": "Speicherplatz",
+        "fr": "Stockage",
+        "es": "Almacenamiento",
+        "zh": "存储"
+      },
+      "description": {
+        "fa": "فضای دیسک، پوشه‌ها و فایل‌های بزرگ.",
+        "en": "Disk space, big folders and files.",
+        "ar": "مساحة القرص والمجلدات والملفات الكبيرة.",
+        "tr": "Disk alanı, büyük klasörler ve dosyalar.",
+        "ru": "Место на диске, большие папки и файлы.",
+        "de": "Plattenplatz, große Ordner und Dateien.",
+        "fr": "Espace disque, gros dossiers et fichiers.",
+        "es": "Espacio en disco, carpetas y archivos grandes.",
+        "zh": "磁盘空间、大文件夹和大文件。"
+      }
+    },
+    {
+      "id": "network",
+      "name": {
+        "fa": "شبکه",
+        "en": "Network",
+        "ar": "الشبكة",
+        "tr": "Ağ",
+        "ru": "Сеть",
+        "de": "Netzwerk",
+        "fr": "Réseau",
+        "es": "Red",
+        "zh": "网络"
+      },
+      "description": {
+        "fa": "IP، پورت‌ها، اتصال‌ها و بهینه‌سازی سرعت.",
+        "en": "IP, ports, connections and speed tweaks.",
+        "ar": "عنوان IP والمنافذ والاتصالات وتحسين السرعة.",
+        "tr": "IP, portlar, bağlantılar ve hız ayarları.",
+        "ru": "IP, порты, соединения и ускорение.",
+        "de": "IP, Ports, Verbindungen und Tempo-Tuning.",
+        "fr": "IP, ports, connexions et optimisation.",
+        "es": "IP, puertos, conexiones y ajustes de velocidad.",
+        "zh": "IP、端口、连接和提速。"
+      }
+    },
+    {
+      "id": "docker",
+      "name": {
+        "fa": "داکر",
+        "en": "Docker",
+        "ar": "Docker",
+        "tr": "Docker",
+        "ru": "Docker",
+        "de": "Docker",
+        "fr": "Docker",
+        "es": "Docker",
+        "zh": "Docker"
+      },
+      "description": {
+        "fa": "کانتینرها، مصرف منابع و پاک‌سازی.",
+        "en": "Containers, resources and cleanup.",
+        "ar": "الحاويات والموارد والتنظيف.",
+        "tr": "Konteynerler, kaynaklar ve temizlik.",
+        "ru": "Контейнеры, ресурсы и очистка.",
+        "de": "Container, Ressourcen und Aufräumen.",
+        "fr": "Conteneurs, ressources et nettoyage.",
+        "es": "Contenedores, recursos y limpieza.",
+        "zh": "容器、资源和清理。"
+      }
+    },
+    {
+      "id": "security",
+      "name": {
+        "fa": "امنیت",
+        "en": "Security",
+        "ar": "الأمان",
+        "tr": "Güvenlik",
+        "ru": "Безопасность",
+        "de": "Sicherheit",
+        "fr": "Sécurité",
+        "es": "Seguridad",
+        "zh": "安全"
+      },
+      "description": {
+        "fa": "ورودها، فایروال و تلاش‌های نفوذ.",
+        "en": "Logins, firewall and break-in attempts.",
+        "ar": "تسجيلات الدخول والجدار الناري ومحاولات الاختراق.",
+        "tr": "Girişler, güvenlik duvarı ve saldırı denemeleri.",
+        "ru": "Входы, файрвол и попытки взлома.",
+        "de": "Anmeldungen, Firewall und Einbruchsversuche.",
+        "fr": "Connexions, pare-feu et tentatives d'intrusion.",
+        "es": "Inicios de sesión, cortafuegos e intentos de intrusión.",
+        "zh": "登录、防火墙和入侵尝试。"
+      }
+    },
+    {
+      "id": "logs",
+      "name": {
+        "fa": "لاگ‌ها",
+        "en": "Logs",
+        "ar": "السجلات",
+        "tr": "Günlükler",
+        "ru": "Журналы",
+        "de": "Logs",
+        "fr": "Journaux",
+        "es": "Registros",
+        "zh": "日志"
+      },
+      "description": {
+        "fa": "لاگ‌های سیستم، خطاها و حجم لاگ.",
+        "en": "System logs, errors and log size.",
+        "ar": "سجلات النظام والأخطاء وحجم السجلات.",
+        "tr": "Sistem günlükleri, hatalar ve günlük boyutu.",
+        "ru": "Системные журналы, ошибки и их размер.",
+        "de": "Systemlogs, Fehler und Loggröße.",
+        "fr": "Journaux système, erreurs et taille des journaux.",
+        "es": "Registros del sistema, errores y tamaño.",
+        "zh": "系统日志、错误和日志大小。"
+      }
+    },
+    {
+      "id": "updates",
+      "name": {
+        "fa": "به‌روزرسانی",
+        "en": "Updates",
+        "ar": "التحديثات",
+        "tr": "Güncellemeler",
+        "ru": "Обновления",
+        "de": "Updates",
+        "fr": "Mises à jour",
+        "es": "Actualizaciones",
+        "zh": "更新"
+      },
+      "description": {
+        "fa": "به‌روزرسانی بسته‌ها و آپدیت خودکار امنیتی.",
+        "en": "Package updates and automatic security updates.",
+        "ar": "تحديثات الحزم والتحديثات الأمنية التلقائية.",
+        "tr": "Paket güncellemeleri ve otomatik güvenlik güncellemeleri.",
+        "ru": "Обновления пакетов и автообновления безопасности.",
+        "de": "Paket-Updates und automatische Sicherheitsupdates.",
+        "fr": "Mises à jour des paquets et de sécurité automatiques.",
+        "es": "Actualizaciones de paquetes y de seguridad automáticas.",
+        "zh": "软件包更新和自动安全更新。"
+      }
+    },
+    {
+      "id": "panels",
+      "name": {
+        "fa": "پنل‌ها",
+        "en": "Panels",
+        "ar": "اللوحات",
+        "tr": "Paneller",
+        "ru": "Панели",
+        "de": "Panels",
+        "fr": "Panneaux",
+        "es": "Paneles",
+        "zh": "面板"
+      },
+      "description": {
+        "fa": "نصب پنل‌های VPN/پروکسی، دقیقاً طبق README هر پروژه.",
+        "en": "VPN/proxy panel installers, exactly as in each project's README.",
+        "ar": "تثبيت لوحات VPN/البروكسي كما في README كل مشروع.",
+        "tr": "VPN/proxy panel kurulumları, her projenin README'sindeki gibi.",
+        "ru": "Установка VPN/прокси-панелей точно как в README проекта.",
+        "de": "Installer für VPN-/Proxy-Panels, genau wie im README des Projekts.",
+        "fr": "Installation de panneaux VPN/proxy, comme dans le README du projet.",
+        "es": "Instaladores de paneles VPN/proxy, tal como en el README del proyecto.",
+        "zh": "VPN/代理面板安装，与各项目 README 完全一致。"
+      }
+    },
+    {
+      "id": "tunnels",
+      "name": {
+        "fa": "تانل‌ها",
+        "en": "Tunnels",
+        "ar": "الأنفاق",
+        "tr": "Tüneller",
+        "ru": "Туннели",
+        "de": "Tunnel",
+        "fr": "Tunnels",
+        "es": "Túneles",
+        "zh": "隧道"
+      },
+      "description": {
+        "fa": "نصب تانل‌ها، دقیقاً طبق README هر پروژه.",
+        "en": "Tunnel installers, exactly as in each project's README.",
+        "ar": "تثبيت الأنفاق كما في README كل مشروع.",
+        "tr": "Tünel kurulumları, her projenin README'sindeki gibi.",
+        "ru": "Установка туннелей точно как в README проекта.",
+        "de": "Tunnel-Installer, genau wie im README des Projekts.",
+        "fr": "Installation de tunnels, comme dans le README du projet.",
+        "es": "Instaladores de túneles, tal como en el README del proyecto.",
+        "zh": "隧道安装，与各项目 README 完全一致。"
+      }
+    }
+  ],
+  "commands": [
+    {
+      "id": "sysinfo",
+      "category": "system",
+      "command": "free -h && df -h && uptime",
+      "needsConfirm": false,
+      "title": {
+        "fa": "اطلاعات سیستم (رم/دیسک/آپتایم)",
+        "en": "System info (RAM/disk/uptime)",
+        "ar": "معلومات النظام (الذاكرة/القرص/مدة التشغيل)",
+        "tr": "Sistem bilgisi (RAM/disk/çalışma süresi)",
+        "ru": "Сведения о системе (RAM/диск/аптайм)",
+        "de": "Systeminfo (RAM/Festplatte/Laufzeit)",
+        "fr": "Infos système (RAM/disque/uptime)",
+        "es": "Info del sistema (RAM/disco/uptime)",
+        "zh": "系统信息（内存/磁盘/运行时间）"
+      },
+      "description": {
+        "fa": "مصرف رم و دیسک و مدت روشن بودن سرور را نشان می‌دهد.",
+        "en": "Shows memory, disk usage and how long the server has been up.",
+        "ar": "يعرض استخدام الذاكرة والقرص ومدة تشغيل الخادم.",
+        "tr": "Bellek ve disk kullanımını, sunucunun ne kadar süredir açık olduğunu gösterir.",
+        "ru": "Показывает использование памяти и диска и время работы сервера.",
+        "de": "Zeigt Speicher- und Festplattennutzung sowie die Laufzeit des Servers.",
+        "fr": "Affiche la mémoire, l’espace disque et la durée de fonctionnement du serveur.",
+        "es": "Muestra el uso de memoria y disco y el tiempo que lleva encendido el servidor.",
+        "zh": "显示内存、磁盘使用情况和服务器运行时间。"
+      }
+    },
+    {
+      "id": "topCpu",
+      "category": "system",
+      "command": "ps aux --sort=-%cpu | head -15",
+      "needsConfirm": false,
+      "title": {
+        "fa": "پرمصرف‌ترین پردازش‌ها (CPU)",
+        "en": "Top CPU processes",
+        "ar": "أكثر العمليات استهلاكًا للمعالج",
+        "tr": "En çok CPU kullanan işlemler",
+        "ru": "Процессы по нагрузке на ЦП",
+        "de": "Prozesse mit der meisten CPU",
+        "fr": "Processus les plus gourmands (CPU)",
+        "es": "Procesos con más CPU",
+        "zh": "CPU 占用最高的进程"
+      },
+      "description": {
+        "fa": "۱۵ پردازشی که الان بیشترین CPU را مصرف می‌کنند.",
+        "en": "The 15 processes using the most CPU right now.",
+        "ar": "أكثر 15 عملية تستهلك المعالج الآن.",
+        "tr": "Şu anda en çok CPU kullanan 15 işlem.",
+        "ru": "15 процессов, больше всего нагружающих ЦП сейчас.",
+        "de": "Die 15 Prozesse, die gerade die meiste CPU nutzen.",
+        "fr": "Les 15 processus qui utilisent le plus le CPU.",
+        "es": "Los 15 procesos que más CPU usan ahora.",
+        "zh": "当前占用 CPU 最多的 15 个进程。"
+      }
+    },
+    {
+      "id": "failedUnits",
+      "category": "system",
+      "command": "systemctl --failed",
+      "needsConfirm": false,
+      "title": {
+        "fa": "سرویس‌های خراب",
+        "en": "Failed services",
+        "ar": "الخدمات المتعطلة",
+        "tr": "Başarısız servisler",
+        "ru": "Упавшие службы",
+        "de": "Fehlgeschlagene Dienste",
+        "fr": "Services en échec",
+        "es": "Servicios con fallos",
+        "zh": "失败的服务"
+      },
+      "description": {
+        "fa": "سرویس‌هایی که از کار افتاده‌اند یا اجرا نشده‌اند.",
+        "en": "Lists systemd services that crashed or failed to start.",
+        "ar": "يعرض خدمات systemd التي تعطلت أو فشل تشغيلها.",
+        "tr": "Çöken veya başlatılamayan systemd servislerini listeler.",
+        "ru": "Службы systemd, которые упали или не запустились.",
+        "de": "Zeigt systemd-Dienste, die abgestürzt oder nicht gestartet sind.",
+        "fr": "Liste les services systemd plantés ou non démarrés.",
+        "es": "Lista los servicios de systemd caídos o que no arrancaron.",
+        "zh": "列出崩溃或启动失败的 systemd 服务。"
+      }
+    },
+    {
+      "id": "hostInfo",
+      "category": "system",
+      "command": "hostnamectl",
+      "needsConfirm": false,
+      "title": {
+        "fa": "نام سرور و سیستم‌عامل",
+        "en": "Host name and OS",
+        "ar": "اسم الخادم والنظام",
+        "tr": "Sunucu adı ve işletim sistemi",
+        "ru": "Имя хоста и ОС",
+        "de": "Hostname und Betriebssystem",
+        "fr": "Nom d'hôte et système",
+        "es": "Nombre del host y sistema",
+        "zh": "主机名和系统"
+      },
+      "description": {
+        "fa": "نام سرور، نسخهٔ سیستم‌عامل، کرنل و نوع مجازی‌سازی را نشان می‌دهد.",
+        "en": "Shows the host name, OS version, kernel and virtualization.",
+        "ar": "يعرض اسم الخادم وإصدار النظام والنواة ونوع المحاكاة.",
+        "tr": "Sunucu adını, OS sürümünü, çekirdeği ve sanallaştırmayı gösterir.",
+        "ru": "Имя хоста, версия ОС, ядро и виртуализация.",
+        "de": "Zeigt Hostname, OS-Version, Kernel und Virtualisierung.",
+        "fr": "Affiche le nom d'hôte, la version de l'OS, le noyau et la virtualisation.",
+        "es": "Muestra el nombre del host, versión del SO, kernel y virtualización.",
+        "zh": "显示主机名、系统版本、内核和虚拟化类型。"
+      }
+    },
+    {
+      "id": "tools",
+      "category": "system",
+      "command": "sudo apt install -y curl wget nano htop unzip socat",
+      "needsConfirm": false,
+      "title": {
+        "fa": "نصب ابزارهای پایه",
+        "en": "Install basic tools",
+        "ar": "تثبيت الأدوات الأساسية",
+        "tr": "Temel araçları kur",
+        "ru": "Установить базовые утилиты",
+        "de": "Basis-Tools installieren",
+        "fr": "Installer les outils de base",
+        "es": "Instalar herramientas básicas",
+        "zh": "安装基础工具"
+      },
+      "description": {
+        "fa": "curl، wget، nano، htop، unzip و socat را نصب می‌کند.",
+        "en": "Installs curl, wget, nano, htop, unzip and socat.",
+        "ar": "يثبّت curl وwget وnano وhtop وunzip وsocat.",
+        "tr": "curl, wget, nano, htop, unzip ve socat kurar.",
+        "ru": "Устанавливает curl, wget, nano, htop, unzip и socat.",
+        "de": "Installiert curl, wget, nano, htop, unzip und socat.",
+        "fr": "Installe curl, wget, nano, htop, unzip et socat.",
+        "es": "Instala curl, wget, nano, htop, unzip y socat.",
+        "zh": "安装 curl、wget、nano、htop、unzip 和 socat。"
+      }
+    },
+    {
+      "id": "reboot",
+      "category": "system",
+      "command": "sudo reboot",
+      "needsConfirm": true,
+      "title": {
+        "fa": "ری‌استارت سرور",
+        "en": "Reboot",
+        "ar": "إعادة التشغيل",
+        "tr": "Yeniden başlat",
+        "ru": "Перезагрузка",
+        "de": "Neustart",
+        "fr": "Redémarrer",
+        "es": "Reiniciar",
+        "zh": "重启"
+      },
+      "description": {
+        "fa": "سرور را دوباره راه‌اندازی می‌کند؛ اتصال قطع می‌شود.",
+        "en": "Restarts the server; the connection will drop.",
+        "ar": "يعيد تشغيل الخادم؛ سينقطع الاتصال.",
+        "tr": "Sunucuyu yeniden başlatır; bağlantı kopar.",
+        "ru": "Перезагружает сервер; соединение прервётся.",
+        "de": "Startet den Server neu; die Verbindung wird getrennt.",
+        "fr": "Redémarre le serveur ; la connexion sera coupée.",
+        "es": "Reinicia el servidor; la conexión se cortará.",
+        "zh": "重启服务器，连接将会断开。"
+      }
+    },
+    {
+      "id": "diskUsage",
+      "category": "storage",
+      "command": "df -h",
+      "needsConfirm": false,
+      "title": {
+        "fa": "فضای دیسک",
+        "en": "Disk space",
+        "ar": "مساحة القرص",
+        "tr": "Disk alanı",
+        "ru": "Место на диске",
+        "de": "Plattenplatz",
+        "fr": "Espace disque",
+        "es": "Espacio en disco",
+        "zh": "磁盘空间"
+      },
+      "description": {
+        "fa": "فضای آزاد و پرشده روی هر دیسک.",
+        "en": "Free and used space on every drive.",
+        "ar": "المساحة الحرة والمستخدمة على كل قرص.",
+        "tr": "Her diskteki boş ve dolu alan.",
+        "ru": "Свободное и занятое место на каждом диске.",
+        "de": "Freier und belegter Platz auf jedem Laufwerk.",
+        "fr": "Espace libre et utilisé sur chaque disque.",
+        "es": "Espacio libre y usado en cada disco.",
+        "zh": "每个磁盘的可用和已用空间。"
+      }
+    },
+    {
+      "id": "bigDirs",
+      "category": "storage",
+      "command": "sudo du -xh / --max-depth=1 2>/dev/null | sort -rh | head -15",
+      "needsConfirm": false,
+      "title": {
+        "fa": "بزرگ‌ترین پوشه‌ها",
+        "en": "Biggest folders",
+        "ar": "أكبر المجلدات",
+        "tr": "En büyük klasörler",
+        "ru": "Самые большие папки",
+        "de": "Größte Ordner",
+        "fr": "Plus gros dossiers",
+        "es": "Carpetas más grandes",
+        "zh": "最大的文件夹"
+      },
+      "description": {
+        "fa": "کدام پوشه‌های اصلی بیشترین فضا را گرفته‌اند.",
+        "en": "Which top-level folders take the most space.",
+        "ar": "أي المجلدات الرئيسية تشغل أكبر مساحة.",
+        "tr": "En çok yer kaplayan üst düzey klasörler.",
+        "ru": "Какие папки верхнего уровня занимают больше всего места.",
+        "de": "Welche Hauptordner den meisten Platz belegen.",
+        "fr": "Quels dossiers principaux prennent le plus de place.",
+        "es": "Qué carpetas principales ocupan más espacio.",
+        "zh": "哪些顶层文件夹占用空间最多。"
+      }
+    },
+    {
+      "id": "bigFiles",
+      "category": "storage",
+      "command": "sudo find / -xdev -type f -size +100M -exec du -h {} + 2>/dev/null | sort -rh | head -20",
+      "needsConfirm": false,
+      "title": {
+        "fa": "فایل‌های بالای ۱۰۰ مگ",
+        "en": "Files over 100 MB",
+        "ar": "ملفات أكبر من 100 ميغابايت",
+        "tr": "100 MB'tan büyük dosyalar",
+        "ru": "Файлы больше 100 МБ",
+        "de": "Dateien über 100 MB",
+        "fr": "Fichiers de plus de 100 Mo",
+        "es": "Archivos de más de 100 MB",
+        "zh": "超过 100 MB 的文件"
+      },
+      "description": {
+        "fa": "بزرگ‌ترین فایل‌های دیسک اصلی را پیدا می‌کند.",
+        "en": "Finds the largest files on the main drive.",
+        "ar": "يعثر على أكبر الملفات في القرص الرئيسي.",
+        "tr": "Ana diskteki en büyük dosyaları bulur.",
+        "ru": "Находит самые большие файлы на основном диске.",
+        "de": "Findet die größten Dateien auf dem Hauptlaufwerk.",
+        "fr": "Trouve les plus gros fichiers du disque principal.",
+        "es": "Encuentra los archivos más grandes del disco principal.",
+        "zh": "查找主磁盘上最大的文件。"
+      }
+    },
+    {
+      "id": "ports",
+      "category": "network",
+      "command": "sudo ss -tulpn",
+      "needsConfirm": false,
+      "title": {
+        "fa": "پورت‌های باز در حال استفاده",
+        "en": "Open ports in use",
+        "ar": "المنافذ المفتوحة المستخدمة",
+        "tr": "Kullanımdaki açık portlar",
+        "ru": "Открытые порты",
+        "de": "Offene Ports",
+        "fr": "Ports ouverts utilisés",
+        "es": "Puertos abiertos en uso",
+        "zh": "正在使用的端口"
+      },
+      "description": {
+        "fa": "پورت‌های در حال شنود و برنامه‌های آن‌ها را نشان می‌دهد.",
+        "en": "Lists listening ports and the programs using them.",
+        "ar": "يعرض المنافذ المستمعة والبرامج التي تستخدمها.",
+        "tr": "Dinlenen portları ve bunları kullanan programları listeler.",
+        "ru": "Показывает прослушиваемые порты и использующие их программы.",
+        "de": "Listet lauschende Ports und die zugehörigen Programme auf.",
+        "fr": "Liste les ports en écoute et les programmes qui les utilisent.",
+        "es": "Lista los puertos en escucha y los programas que los usan.",
+        "zh": "列出正在监听的端口及使用它们的程序。"
+      }
+    },
+    {
+      "id": "bbr",
+      "category": "network",
+      "command": "echo \"net.core.default_qdisc=fq\" | sudo tee -a /etc/sysctl.conf && echo \"net.ipv4.tcp_congestion_control=bbr\" | sudo tee -a /etc/sysctl.conf && sudo sysctl -p",
+      "needsConfirm": false,
+      "title": {
+        "fa": "فعال‌سازی BBR",
+        "en": "Enable BBR",
+        "ar": "تفعيل BBR",
+        "tr": "BBR'yi etkinleştir",
+        "ru": "Включить BBR",
+        "de": "BBR aktivieren",
+        "fr": "Activer BBR",
+        "es": "Activar BBR",
+        "zh": "启用 BBR"
+      },
+      "description": {
+        "fa": "الگوریتم BBR گوگل را برای اتصال سریع‌تر روشن می‌کند.",
+        "en": "Turns on Google BBR congestion control for faster connections.",
+        "ar": "يفعّل خوارزمية BBR من Google لاتصال أسرع.",
+        "tr": "Daha hızlı bağlantı için Google BBR tıkanıklık kontrolünü açar.",
+        "ru": "Включает управление перегрузкой Google BBR для более быстрых соединений.",
+        "de": "Aktiviert Googles BBR-Staukontrolle für schnellere Verbindungen.",
+        "fr": "Active le contrôle de congestion BBR de Google pour des connexions plus rapides.",
+        "es": "Activa el control de congestión BBR de Google para conexiones más rápidas.",
+        "zh": "开启 Google BBR 拥塞控制，让连接更快。"
+      }
+    },
+    {
+      "id": "publicIp",
+      "category": "network",
+      "command": "curl -4 -s https://ifconfig.me; echo",
+      "needsConfirm": false,
+      "title": {
+        "fa": "آی‌پی عمومی",
+        "en": "Public IP address",
+        "ar": "عنوان IP العام",
+        "tr": "Genel IP adresi",
+        "ru": "Внешний IP-адрес",
+        "de": "Öffentliche IP-Adresse",
+        "fr": "Adresse IP publique",
+        "es": "IP pública",
+        "zh": "公网 IP 地址"
+      },
+      "description": {
+        "fa": "آدرس IPv4 عمومی سرور را نشان می‌دهد.",
+        "en": "Shows the server's public IPv4 address.",
+        "ar": "يعرض عنوان IPv4 العام للخادم.",
+        "tr": "Sunucunun genel IPv4 adresini gösterir.",
+        "ru": "Показывает внешний IPv4-адрес сервера.",
+        "de": "Zeigt die öffentliche IPv4-Adresse des Servers.",
+        "fr": "Affiche l’adresse IPv4 publique du serveur.",
+        "es": "Muestra la dirección IPv4 pública del servidor.",
+        "zh": "显示服务器的公网 IPv4 地址。"
+      }
+    },
+    {
+      "id": "connSummary",
+      "category": "network",
+      "command": "ss -s",
+      "needsConfirm": false,
+      "title": {
+        "fa": "خلاصهٔ اتصال‌ها",
+        "en": "Connection summary",
+        "ar": "ملخص الاتصالات",
+        "tr": "Bağlantı özeti",
+        "ru": "Сводка соединений",
+        "de": "Verbindungsübersicht",
+        "fr": "Résumé des connexions",
+        "es": "Resumen de conexiones",
+        "zh": "连接概况"
+      },
+      "description": {
+        "fa": "تعداد اتصال‌های باز TCP/UDP به تفکیک وضعیت.",
+        "en": "Counts of open TCP/UDP connections by state.",
+        "ar": "عدد اتصالات TCP/UDP المفتوحة حسب الحالة.",
+        "tr": "Duruma göre açık TCP/UDP bağlantı sayıları.",
+        "ru": "Число открытых TCP/UDP-соединений по состояниям.",
+        "de": "Anzahl offener TCP/UDP-Verbindungen nach Status.",
+        "fr": "Nombre de connexions TCP/UDP ouvertes par état.",
+        "es": "Cantidad de conexiones TCP/UDP abiertas por estado.",
+        "zh": "按状态统计打开的 TCP/UDP 连接数。"
+      }
+    },
+    {
+      "id": "pingTest",
+      "category": "network",
+      "command": "ping -c 4 1.1.1.1",
+      "needsConfirm": false,
+      "title": {
+        "fa": "تست اینترنت (پینگ)",
+        "en": "Internet check (ping)",
+        "ar": "فحص الإنترنت (ping)",
+        "tr": "İnternet testi (ping)",
+        "ru": "Проверка интернета (ping)",
+        "de": "Internettest (Ping)",
+        "fr": "Test Internet (ping)",
+        "es": "Prueba de Internet (ping)",
+        "zh": "网络测试 (ping)"
+      },
+      "description": {
+        "fa": "چهار بار به 1.1.1.1 پینگ می‌زند تا اتصال را بسنجد.",
+        "en": "Pings 1.1.1.1 four times to test the connection.",
+        "ar": "يرسل ping إلى 1.1.1.1 أربع مرات لاختبار الاتصال.",
+        "tr": "Bağlantıyı test etmek için 1.1.1.1'e dört kez ping atar.",
+        "ru": "Четыре раза пингует 1.1.1.1 для проверки связи.",
+        "de": "Pingt 1.1.1.1 viermal, um die Verbindung zu prüfen.",
+        "fr": "Envoie quatre pings à 1.1.1.1 pour tester la connexion.",
+        "es": "Hace ping a 1.1.1.1 cuatro veces para probar la conexión.",
+        "zh": "向 1.1.1.1 发送四次 ping 测试连接。"
+      }
+    },
+    {
+      "id": "dockerPs",
+      "category": "docker",
+      "command": "docker ps -a --format \"table {{.Names}}\\t{{.Status}}\\t{{.Image}}\"",
+      "needsConfirm": false,
+      "title": {
+        "fa": "کانتینرهای داکر",
+        "en": "Docker containers",
+        "ar": "حاويات Docker",
+        "tr": "Docker konteynerleri",
+        "ru": "Контейнеры Docker",
+        "de": "Docker-Container",
+        "fr": "Conteneurs Docker",
+        "es": "Contenedores Docker",
+        "zh": "Docker 容器"
+      },
+      "description": {
+        "fa": "همهٔ کانتینرها با وضعیت و ایمیج.",
+        "en": "All containers with their status and image.",
+        "ar": "جميع الحاويات مع حالتها وصورتها.",
+        "tr": "Tüm konteynerler, durumları ve imajlarıyla.",
+        "ru": "Все контейнеры с состоянием и образом.",
+        "de": "Alle Container mit Status und Image.",
+        "fr": "Tous les conteneurs avec leur état et leur image.",
+        "es": "Todos los contenedores con su estado e imagen.",
+        "zh": "所有容器及其状态和镜像。"
+      }
+    },
+    {
+      "id": "dockerStats",
+      "category": "docker",
+      "command": "docker stats --no-stream",
+      "needsConfirm": false,
+      "title": {
+        "fa": "مصرف منابع کانتینرها",
+        "en": "Container resource use",
+        "ar": "استهلاك موارد الحاويات",
+        "tr": "Konteyner kaynak kullanımı",
+        "ru": "Ресурсы контейнеров",
+        "de": "Ressourcen der Container",
+        "fr": "Ressources des conteneurs",
+        "es": "Recursos de contenedores",
+        "zh": "容器资源占用"
+      },
+      "description": {
+        "fa": "مصرف CPU، رم و شبکهٔ هر کانتینر.",
+        "en": "CPU, memory and network use per container.",
+        "ar": "استهلاك المعالج والذاكرة والشبكة لكل حاوية.",
+        "tr": "Konteyner başına CPU, bellek ve ağ kullanımı.",
+        "ru": "ЦП, память и сеть по каждому контейнеру.",
+        "de": "CPU-, Speicher- und Netzwerknutzung pro Container.",
+        "fr": "CPU, mémoire et réseau par conteneur.",
+        "es": "Uso de CPU, memoria y red por contenedor.",
+        "zh": "每个容器的 CPU、内存和网络占用。"
+      }
+    },
+    {
+      "id": "dockerDf",
+      "category": "docker",
+      "command": "docker system df",
+      "needsConfirm": false,
+      "title": {
+        "fa": "فضای داکر",
+        "en": "Docker disk use",
+        "ar": "مساحة Docker",
+        "tr": "Docker disk kullanımı",
+        "ru": "Место под Docker",
+        "de": "Docker-Speicherplatz",
+        "fr": "Espace Docker",
+        "es": "Espacio de Docker",
+        "zh": "Docker 磁盘占用"
+      },
+      "description": {
+        "fa": "فضای ایمیج‌ها، کانتینرها، ولوم‌ها و کش.",
+        "en": "Space used by images, containers, volumes and cache.",
+        "ar": "المساحة التي تشغلها الصور والحاويات والمجلدات والذاكرة المؤقتة.",
+        "tr": "İmajlar, konteynerler, birimler ve önbelleğin kullandığı alan.",
+        "ru": "Место, занятое образами, контейнерами, томами и кэшем.",
+        "de": "Platz für Images, Container, Volumes und Cache.",
+        "fr": "Espace pris par les images, conteneurs, volumes et cache.",
+        "es": "Espacio usado por imágenes, contenedores, volúmenes y caché.",
+        "zh": "镜像、容器、卷和缓存占用的空间。"
+      }
+    },
+    {
+      "id": "dockerPrune",
+      "category": "docker",
+      "command": "docker system prune -f",
+      "needsConfirm": true,
+      "title": {
+        "fa": "پاک‌سازی داکر",
+        "en": "Docker cleanup",
+        "ar": "تنظيف Docker",
+        "tr": "Docker temizliği",
+        "ru": "Очистка Docker",
+        "de": "Docker aufräumen",
+        "fr": "Nettoyage Docker",
+        "es": "Limpieza de Docker",
+        "zh": "Docker 清理"
+      },
+      "description": {
+        "fa": "کانتینرهای متوقف، شبکه‌های بی‌استفاده، ایمیج‌های بی‌نام و کش بیلد را حذف می‌کند.",
+        "en": "Removes stopped containers, unused networks, dangling images and build cache.",
+        "ar": "يحذف الحاويات المتوقفة والشبكات غير المستخدمة والصور اليتيمة وذاكرة البناء.",
+        "tr": "Durmuş konteynerleri, kullanılmayan ağları, sahipsiz imajları ve derleme önbelleğini siler.",
+        "ru": "Удаляет остановленные контейнеры, лишние сети, висячие образы и кэш сборки.",
+        "de": "Entfernt gestoppte Container, ungenutzte Netzwerke, verwaiste Images und Build-Cache.",
+        "fr": "Supprime conteneurs arrêtés, réseaux inutilisés, images orphelines et cache de build.",
+        "es": "Elimina contenedores detenidos, redes sin uso, imágenes huérfanas y caché de compilación.",
+        "zh": "删除已停止的容器、未使用的网络、悬空镜像和构建缓存。"
+      }
+    },
+    {
+      "id": "failedLogins",
+      "category": "security",
+      "command": "sudo journalctl -u ssh -u sshd --since \"24 hours ago\" --no-pager | grep -iE \"failed password|invalid user\" | tail -30",
+      "needsConfirm": false,
+      "title": {
+        "fa": "ورودهای ناموفق SSH (۲۴ ساعت)",
+        "en": "Failed SSH logins (24 h)",
+        "ar": "محاولات SSH الفاشلة (24 ساعة)",
+        "tr": "Başarısız SSH girişleri (24 sa)",
+        "ru": "Неудачные входы SSH (24 ч)",
+        "de": "Fehlgeschlagene SSH-Logins (24 h)",
+        "fr": "Échecs de connexion SSH (24 h)",
+        "es": "Inicios SSH fallidos (24 h)",
+        "zh": "SSH 登录失败 (24 小时)"
+      },
+      "description": {
+        "fa": "تلاش‌های با رمز اشتباه یا کاربر ناشناس در یک روز گذشته.",
+        "en": "Wrong-password and unknown-user attempts in the last day.",
+        "ar": "محاولات كلمة مرور خاطئة أو مستخدم مجهول خلال اليوم الأخير.",
+        "tr": "Son bir günde yanlış parola ve bilinmeyen kullanıcı denemeleri.",
+        "ru": "Попытки с неверным паролем и неизвестным пользователем за сутки.",
+        "de": "Versuche mit falschem Passwort oder unbekanntem Benutzer am letzten Tag.",
+        "fr": "Tentatives avec mauvais mot de passe ou utilisateur inconnu sur 24 h.",
+        "es": "Intentos con contraseña errónea o usuario desconocido en el último día.",
+        "zh": "最近一天内密码错误和未知用户的尝试。"
+      }
+    },
+    {
+      "id": "lastLogins",
+      "category": "security",
+      "command": "last -n 20",
+      "needsConfirm": false,
+      "title": {
+        "fa": "ورودهای اخیر",
+        "en": "Recent logins",
+        "ar": "آخر تسجيلات الدخول",
+        "tr": "Son girişler",
+        "ru": "Последние входы",
+        "de": "Letzte Anmeldungen",
+        "fr": "Dernières connexions",
+        "es": "Inicios de sesión recientes",
+        "zh": "最近登录"
+      },
+      "description": {
+        "fa": "چه کسی، از کجا و چه زمانی وارد شده است.",
+        "en": "Who logged in recently, from where and when.",
+        "ar": "من سجّل الدخول مؤخرًا ومن أين ومتى.",
+        "tr": "Kim, nereden ve ne zaman giriş yaptı.",
+        "ru": "Кто, откуда и когда входил недавно.",
+        "de": "Wer sich zuletzt angemeldet hat, von wo und wann.",
+        "fr": "Qui s’est connecté récemment, d’où et quand.",
+        "es": "Quién entró recientemente, desde dónde y cuándo.",
+        "zh": "最近谁、从哪里、在何时登录。"
+      }
+    },
+    {
+      "id": "firewallStatus",
+      "category": "security",
+      "command": "sudo ufw status verbose",
+      "needsConfirm": false,
+      "title": {
+        "fa": "وضعیت فایروال (ufw)",
+        "en": "Firewall status (ufw)",
+        "ar": "حالة الجدار الناري (ufw)",
+        "tr": "Güvenlik duvarı durumu (ufw)",
+        "ru": "Состояние файрвола (ufw)",
+        "de": "Firewall-Status (ufw)",
+        "fr": "État du pare-feu (ufw)",
+        "es": "Estado del cortafuegos (ufw)",
+        "zh": "防火墙状态 (ufw)"
+      },
+      "description": {
+        "fa": "نشان می‌دهد ufw روشن است و کدام پورت‌ها باز هستند.",
+        "en": "Shows whether ufw is on and which ports it allows.",
+        "ar": "يعرض هل ufw مفعّل وما المنافذ المسموحة.",
+        "tr": "ufw'nin açık olup olmadığını ve izin verilen portları gösterir.",
+        "ru": "Включён ли ufw и какие порты разрешены.",
+        "de": "Zeigt, ob ufw aktiv ist und welche Ports erlaubt sind.",
+        "fr": "Indique si ufw est actif et quels ports il autorise.",
+        "es": "Muestra si ufw está activo y qué puertos permite.",
+        "zh": "显示 ufw 是否开启以及放行的端口。"
+      }
+    },
+    {
+      "id": "recentLogs",
+      "category": "logs",
+      "command": "sudo journalctl -n 100 --no-pager",
+      "needsConfirm": false,
+      "title": {
+        "fa": "آخرین لاگ‌های سیستم",
+        "en": "Latest system log",
+        "ar": "أحدث سجلات النظام",
+        "tr": "Son sistem günlüğü",
+        "ru": "Последние записи журнала",
+        "de": "Neueste Systemlogs",
+        "fr": "Derniers journaux système",
+        "es": "Últimos registros del sistema",
+        "zh": "最新系统日志"
+      },
+      "description": {
+        "fa": "۱۰۰ خط آخر ژورنال سیستم.",
+        "en": "The last 100 lines of the system journal.",
+        "ar": "آخر 100 سطر من سجل النظام.",
+        "tr": "Sistem günlüğünün son 100 satırı.",
+        "ru": "Последние 100 строк системного журнала.",
+        "de": "Die letzten 100 Zeilen des System-Journals.",
+        "fr": "Les 100 dernières lignes du journal système.",
+        "es": "Las últimas 100 líneas del registro del sistema.",
+        "zh": "系统日志的最后 100 行。"
+      }
+    },
+    {
+      "id": "bootErrors",
+      "category": "logs",
+      "command": "sudo journalctl -p err -b --no-pager | tail -50",
+      "needsConfirm": false,
+      "title": {
+        "fa": "خطاها از آخرین روشن شدن",
+        "en": "Errors since boot",
+        "ar": "الأخطاء منذ الإقلاع",
+        "tr": "Açılıştan beri hatalar",
+        "ru": "Ошибки с момента загрузки",
+        "de": "Fehler seit dem Start",
+        "fr": "Erreurs depuis le démarrage",
+        "es": "Errores desde el arranque",
+        "zh": "开机以来的错误"
+      },
+      "description": {
+        "fa": "پیام‌های خطا از آخرین ری‌استارت.",
+        "en": "Error-level messages since the last restart.",
+        "ar": "رسائل الأخطاء منذ آخر إعادة تشغيل.",
+        "tr": "Son yeniden başlatmadan beri hata mesajları.",
+        "ru": "Сообщения об ошибках с последнего перезапуска.",
+        "de": "Fehlermeldungen seit dem letzten Neustart.",
+        "fr": "Messages d’erreur depuis le dernier redémarrage.",
+        "es": "Mensajes de error desde el último reinicio.",
+        "zh": "自上次重启以来的错误消息。"
+      }
+    },
+    {
+      "id": "journalSize",
+      "category": "logs",
+      "command": "journalctl --disk-usage",
+      "needsConfirm": false,
+      "title": {
+        "fa": "حجم لاگ‌ها",
+        "en": "Log size on disk",
+        "ar": "حجم السجلات",
+        "tr": "Günlüklerin boyutu",
+        "ru": "Размер журналов",
+        "de": "Größe der Logs",
+        "fr": "Taille des journaux",
+        "es": "Tamaño de los registros",
+        "zh": "日志占用空间"
+      },
+      "description": {
+        "fa": "لاگ‌های سیستم چقدر فضا گرفته‌اند.",
+        "en": "How much space the system logs take.",
+        "ar": "كم تشغل سجلات النظام من المساحة.",
+        "tr": "Sistem günlüklerinin kapladığı alan.",
+        "ru": "Сколько места занимают системные журналы.",
+        "de": "Wie viel Platz die Systemlogs belegen.",
+        "fr": "Place occupée par les journaux système.",
+        "es": "Cuánto espacio ocupan los registros del sistema.",
+        "zh": "系统日志占用了多少空间。"
+      }
+    },
+    {
+      "id": "vacuumLogs",
+      "category": "logs",
+      "command": "sudo journalctl --vacuum-time=7d",
+      "needsConfirm": true,
+      "title": {
+        "fa": "حذف لاگ‌های قدیمی (نگه‌داشتن ۷ روز)",
+        "en": "Trim old logs (keep 7 days)",
+        "ar": "حذف السجلات القديمة (إبقاء 7 أيام)",
+        "tr": "Eski günlükleri sil (7 gün kalsın)",
+        "ru": "Удалить старые журналы (оставить 7 дней)",
+        "de": "Alte Logs löschen (7 Tage behalten)",
+        "fr": "Purger les vieux journaux (7 jours)",
+        "es": "Borrar registros viejos (dejar 7 días)",
+        "zh": "清理旧日志（保留 7 天）"
+      },
+      "description": {
+        "fa": "لاگ‌های ژورنال قدیمی‌تر از یک هفته را حذف می‌کند.",
+        "en": "Deletes system journal entries older than a week.",
+        "ar": "يحذف سجلات النظام الأقدم من أسبوع.",
+        "tr": "Bir haftadan eski sistem günlüğü kayıtlarını siler.",
+        "ru": "Удаляет записи журнала старше недели.",
+        "de": "Löscht Journal-Einträge, die älter als eine Woche sind.",
+        "fr": "Supprime les entrées du journal de plus d’une semaine.",
+        "es": "Elimina entradas del registro con más de una semana.",
+        "zh": "删除一周以前的系统日志。"
+      }
+    },
+    {
+      "id": "update",
+      "category": "updates",
+      "command": "sudo apt update && sudo apt upgrade -y",
+      "needsConfirm": false,
+      "title": {
+        "fa": "آپدیت سرور (⁦Ubuntu/Debian⁩)",
+        "en": "Update server (Ubuntu/Debian)",
+        "ar": "تحديث الخادم (⁦Ubuntu/Debian⁩)",
+        "tr": "Sunucuyu güncelle (Ubuntu/Debian)",
+        "ru": "Обновить сервер (Ubuntu/Debian)",
+        "de": "Server aktualisieren (Ubuntu/Debian)",
+        "fr": "Mettre à jour le serveur (Ubuntu/Debian)",
+        "es": "Actualizar servidor (Ubuntu/Debian)",
+        "zh": "更新服务器 (Ubuntu/Debian)"
+      },
+      "description": {
+        "fa": "فهرست بسته‌ها را تازه می‌کند و به‌روزرسانی‌ها را نصب می‌کند.",
+        "en": "Refreshes package lists and installs available updates.",
+        "ar": "يحدّث قوائم الحزم ويثبّت التحديثات المتاحة.",
+        "tr": "Paket listelerini yeniler ve mevcut güncellemeleri kurar.",
+        "ru": "Обновляет списки пакетов и устанавливает доступные обновления.",
+        "de": "Aktualisiert die Paketlisten und installiert verfügbare Updates.",
+        "fr": "Actualise la liste des paquets et installe les mises à jour disponibles.",
+        "es": "Actualiza la lista de paquetes e instala las actualizaciones disponibles.",
+        "zh": "刷新软件包列表并安装可用更新。"
+      }
+    },
+    {
+      "id": "fullUpgrade",
+      "category": "updates",
+      "command": "sudo apt update && sudo apt full-upgrade -y && sudo apt autoremove -y && sudo apt autoclean",
+      "needsConfirm": false,
+      "title": {
+        "fa": "ارتقای کامل + پاک‌سازی",
+        "en": "Full upgrade + cleanup",
+        "ar": "ترقية كاملة + تنظيف",
+        "tr": "Tam yükseltme + temizlik",
+        "ru": "Полное обновление + очистка",
+        "de": "Vollständiges Upgrade + Aufräumen",
+        "fr": "Mise à niveau complète + nettoyage",
+        "es": "Actualización completa + limpieza",
+        "zh": "完整升级 + 清理"
+      },
+      "description": {
+        "fa": "ارتقای کامل سیستم و حذف بسته‌ها و فایل‌های اضافی.",
+        "en": "Full upgrade, then removes unused packages and cached files.",
+        "ar": "ترقية كاملة للنظام ثم حذف الحزم والملفات غير المستخدمة.",
+        "tr": "Tam yükseltme yapar, ardından kullanılmayan paketleri ve önbelleği siler.",
+        "ru": "Полное обновление системы, затем удаление ненужных пакетов и кэша.",
+        "de": "Vollständiges Upgrade, danach werden ungenutzte Pakete und Cache entfernt.",
+        "fr": "Mise à niveau complète, puis suppression des paquets inutiles et du cache.",
+        "es": "Actualización completa y luego elimina paquetes sin uso y la caché.",
+        "zh": "完整升级系统，然后删除无用的软件包和缓存。"
+      }
+    },
+    {
+      "id": "upgradable",
+      "category": "updates",
+      "command": "apt list --upgradable 2>/dev/null",
+      "needsConfirm": false,
+      "title": {
+        "fa": "آپدیت‌های موجود",
+        "en": "Available updates",
+        "ar": "التحديثات المتاحة",
+        "tr": "Mevcut güncellemeler",
+        "ru": "Доступные обновления",
+        "de": "Verfügbare Updates",
+        "fr": "Mises à jour disponibles",
+        "es": "Actualizaciones disponibles",
+        "zh": "可用更新"
+      },
+      "description": {
+        "fa": "بسته‌هایی که نسخهٔ جدیدتر دارند.",
+        "en": "Lists packages that have a newer version.",
+        "ar": "يعرض الحزم التي لها إصدار أحدث.",
+        "tr": "Daha yeni sürümü olan paketleri listeler.",
+        "ru": "Пакеты, для которых есть новая версия.",
+        "de": "Listet Pakete mit einer neueren Version.",
+        "fr": "Liste les paquets ayant une version plus récente.",
+        "es": "Lista los paquetes con una versión más nueva.",
+        "zh": "列出有新版本的软件包。"
+      }
+    },
+    {
+      "id": "autoUpdates",
+      "category": "updates",
+      "command": "sudo apt install -y unattended-upgrades && sudo dpkg-reconfigure -plow unattended-upgrades",
+      "needsConfirm": true,
+      "title": {
+        "fa": "آپدیت خودکار امنیتی",
+        "en": "Automatic security updates",
+        "ar": "تحديثات أمنية تلقائية",
+        "tr": "Otomatik güvenlik güncellemeleri",
+        "ru": "Автообновления безопасности",
+        "de": "Automatische Sicherheitsupdates",
+        "fr": "Mises à jour de sécurité automatiques",
+        "es": "Actualizaciones de seguridad automáticas",
+        "zh": "自动安全更新"
+      },
+      "description": {
+        "fa": "unattended-upgrades را نصب و روشن می‌کند.",
+        "en": "Installs unattended-upgrades and turns it on.",
+        "ar": "يثبّت unattended-upgrades ويفعّله.",
+        "tr": "unattended-upgrades paketini kurar ve açar.",
+        "ru": "Устанавливает и включает unattended-upgrades.",
+        "de": "Installiert unattended-upgrades und schaltet es ein.",
+        "fr": "Installe et active unattended-upgrades.",
+        "es": "Instala y activa unattended-upgrades.",
+        "zh": "安装并启用 unattended-upgrades。"
+      }
+    },
+    {
+      "id": "xui",
+      "category": "panels",
+      "command": "bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)",
+      "needsConfirm": true,
+      "title": {
+        "fa": "3X-UI (ثنایی)",
+        "en": "3X-UI (Sanaei)",
+        "ar": "3X-UI (Sanaei)",
+        "tr": "3X-UI (Sanaei)",
+        "ru": "3X-UI (Sanaei)",
+        "de": "3X-UI (Sanaei)",
+        "fr": "3X-UI (Sanaei)",
+        "es": "3X-UI (Sanaei)",
+        "zh": "3X-UI (Sanaei)"
+      },
+      "description": {
+        "fa": "پنل 3X-UI را نصب یا به‌روز می‌کند.",
+        "en": "Installs or updates the 3X-UI panel.",
+        "ar": "يثبّت لوحة 3X-UI أو يحدّثها.",
+        "tr": "3X-UI panelini kurar veya günceller.",
+        "ru": "Устанавливает или обновляет панель 3X-UI.",
+        "de": "Installiert oder aktualisiert das 3X-UI-Panel.",
+        "fr": "Installe ou met à jour le panneau 3X-UI.",
+        "es": "Instala o actualiza el panel 3X-UI.",
+        "zh": "安装或更新 3X-UI 面板。"
+      }
+    },
+    {
+      "id": "xuiMenu",
+      "category": "panels",
+      "command": "x-ui",
+      "needsConfirm": true,
+      "title": {
+        "fa": "منوی مدیریت 3X-UI",
+        "en": "3X-UI management menu",
+        "ar": "قائمة إدارة 3X-UI",
+        "tr": "3X-UI yönetim menüsü",
+        "ru": "Меню управления 3X-UI",
+        "de": "3X-UI-Verwaltungsmenü",
+        "fr": "Menu de gestion 3X-UI",
+        "es": "Menú de gestión de 3X-UI",
+        "zh": "3X-UI 管理菜单"
+      },
+      "description": {
+        "fa": "منوی 3X-UI را باز می‌کند (شروع، توقف، تنظیمات، لاگ).",
+        "en": "Opens the 3X-UI menu (start, stop, settings, logs).",
+        "ar": "يفتح قائمة 3X-UI (تشغيل، إيقاف، إعدادات، سجلات).",
+        "tr": "3X-UI menüsünü açar (başlat, durdur, ayarlar, günlükler).",
+        "ru": "Открывает меню 3X-UI (запуск, остановка, настройки, логи).",
+        "de": "Öffnet das 3X-UI-Menü (Start, Stopp, Einstellungen, Logs).",
+        "fr": "Ouvre le menu 3X-UI (démarrer, arrêter, réglages, journaux).",
+        "es": "Abre el menú de 3X-UI (iniciar, detener, ajustes, registros).",
+        "zh": "打开 3X-UI 菜单（启动、停止、设置、日志）。"
+      }
+    },
+    {
+      "id": "marzbanSqlite",
+      "category": "panels",
+      "command": "sudo bash -c \"$(curl -sL https://github.com/Gozargah/Marzban-scripts/raw/master/marzban.sh)\" @ install",
+      "needsConfirm": true,
+      "title": {
+        "fa": "مرزبان (SQLite)",
+        "en": "Marzban (SQLite)",
+        "ar": "Marzban (SQLite)",
+        "tr": "Marzban (SQLite)",
+        "ru": "Marzban (SQLite)",
+        "de": "Marzban (SQLite)",
+        "fr": "Marzban (SQLite)",
+        "es": "Marzban (SQLite)",
+        "zh": "Marzban (SQLite)"
+      },
+      "description": {
+        "fa": "مرزبان را با دیتابیس پیش‌فرض SQLite نصب می‌کند.",
+        "en": "Installs Marzban with the default SQLite database.",
+        "ar": "يثبّت Marzban مع قاعدة بيانات SQLite الافتراضية.",
+        "tr": "Marzban'ı varsayılan SQLite veritabanıyla kurar.",
+        "ru": "Устанавливает Marzban с базой данных SQLite по умолчанию.",
+        "de": "Installiert Marzban mit der Standard-SQLite-Datenbank.",
+        "fr": "Installe Marzban avec la base SQLite par défaut.",
+        "es": "Instala Marzban con la base de datos SQLite predeterminada.",
+        "zh": "使用默认的 SQLite 数据库安装 Marzban。"
+      }
+    },
+    {
+      "id": "marzbanMysql",
+      "category": "panels",
+      "command": "sudo bash -c \"$(curl -sL https://github.com/Gozargah/Marzban-scripts/raw/master/marzban.sh)\" @ install --database mysql",
+      "needsConfirm": true,
+      "title": {
+        "fa": "مرزبان (MySQL)",
+        "en": "Marzban (MySQL)",
+        "ar": "Marzban (MySQL)",
+        "tr": "Marzban (MySQL)",
+        "ru": "Marzban (MySQL)",
+        "de": "Marzban (MySQL)",
+        "fr": "Marzban (MySQL)",
+        "es": "Marzban (MySQL)",
+        "zh": "Marzban (MySQL)"
+      },
+      "description": {
+        "fa": "مرزبان را با دیتابیس MySQL نصب می‌کند.",
+        "en": "Installs Marzban with a MySQL database.",
+        "ar": "يثبّت Marzban مع قاعدة بيانات MySQL.",
+        "tr": "Marzban'ı MySQL veritabanıyla kurar.",
+        "ru": "Устанавливает Marzban с базой данных MySQL.",
+        "de": "Installiert Marzban mit einer MySQL-Datenbank.",
+        "fr": "Installe Marzban avec une base de données MySQL.",
+        "es": "Instala Marzban con una base de datos MySQL.",
+        "zh": "使用 MySQL 数据库安装 Marzban。"
+      }
+    },
+    {
+      "id": "marzbanAdmin",
+      "category": "panels",
+      "command": "marzban cli admin create --sudo",
+      "needsConfirm": true,
+      "title": {
+        "fa": "مرزبان: ساخت ادمین sudo",
+        "en": "Marzban: create sudo admin",
+        "ar": "Marzban: إنشاء مشرف sudo",
+        "tr": "Marzban: sudo yönetici oluştur",
+        "ru": "Marzban: создать sudo-админа",
+        "de": "Marzban: sudo-Admin anlegen",
+        "fr": "Marzban : créer un admin sudo",
+        "es": "Marzban: crear admin sudo",
+        "zh": "Marzban：创建 sudo 管理员"
+      },
+      "description": {
+        "fa": "یک ادمین با دسترسی کامل برای پنل مرزبان می‌سازد.",
+        "en": "Creates a full-access admin account for the Marzban panel.",
+        "ar": "ينشئ حساب مشرف بصلاحيات كاملة للوحة Marzban.",
+        "tr": "Marzban paneli için tam yetkili bir yönetici hesabı oluşturur.",
+        "ru": "Создаёт администратора с полным доступом к панели Marzban.",
+        "de": "Legt ein Admin-Konto mit vollen Rechten für das Marzban-Panel an.",
+        "fr": "Crée un compte administrateur avec tous les droits pour Marzban.",
+        "es": "Crea una cuenta de administrador con acceso total al panel Marzban.",
+        "zh": "为 Marzban 面板创建拥有全部权限的管理员账号。"
+      }
+    },
+    {
+      "id": "kariz",
+      "category": "tunnels",
+      "command": "bash <(curl -fsSL https://raw.githubusercontent.com/Erfan-XRay/Kariz/main/scripts/kariz.sh)",
+      "needsConfirm": true,
+      "title": {
+        "fa": "کاریز: نصب / منو",
+        "en": "Kariz install / menu",
+        "ar": "Kariz: تثبيت / قائمة",
+        "tr": "Kariz kurulum / menü",
+        "ru": "Kariz: установка / меню",
+        "de": "Kariz installieren / Menü",
+        "fr": "Kariz : installation / menu",
+        "es": "Kariz: instalar / menú",
+        "zh": "Kariz 安装 / 菜单"
+      },
+      "description": {
+        "fa": "کاریز را نصب می‌کند یا منوی مدیریت تانل را باز می‌کند.",
+        "en": "Installs Kariz or opens its tunnel management menu.",
+        "ar": "يثبّت Kariz أو يفتح قائمة إدارة الأنفاق.",
+        "tr": "Kariz'i kurar veya tünel yönetim menüsünü açar.",
+        "ru": "Устанавливает Kariz или открывает меню управления туннелями.",
+        "de": "Installiert Kariz oder öffnet das Tunnel-Verwaltungsmenü.",
+        "fr": "Installe Kariz ou ouvre son menu de gestion des tunnels.",
+        "es": "Instala Kariz o abre su menú de gestión de túneles.",
+        "zh": "安装 Kariz 或打开其隧道管理菜单。"
+      }
+    },
+    {
+      "id": "karizPanel",
+      "category": "tunnels",
+      "command": "kariz-manager panel install",
+      "needsConfirm": true,
+      "title": {
+        "fa": "نصب پنل وب کاریز",
+        "en": "Kariz web panel install",
+        "ar": "تثبيت لوحة Kariz على الويب",
+        "tr": "Kariz web paneli kurulumu",
+        "ru": "Установка веб-панели Kariz",
+        "de": "Kariz-Webpanel installieren",
+        "fr": "Installer le panneau web Kariz",
+        "es": "Instalar panel web de Kariz",
+        "zh": "安装 Kariz 网页面板"
+      },
+      "description": {
+        "fa": "پنل مدیریت تحت وب کاریز را نصب می‌کند.",
+        "en": "Installs the Kariz web management panel.",
+        "ar": "يثبّت لوحة الإدارة على الويب لـ Kariz.",
+        "tr": "Kariz web yönetim panelini kurar.",
+        "ru": "Устанавливает веб-панель управления Kariz.",
+        "de": "Installiert das Web-Verwaltungspanel von Kariz.",
+        "fr": "Installe le panneau d’administration web de Kariz.",
+        "es": "Instala el panel de administración web de Kariz.",
+        "zh": "安装 Kariz 的网页管理面板。"
+      }
+    },
+    {
+      "id": "backpack",
+      "category": "tunnels",
+      "command": "bash <(curl -fsSL https://raw.githubusercontent.com/AminMGMT/BackPack/main/install.sh)",
+      "needsConfirm": true,
+      "title": {
+        "fa": "نصب بک‌پک",
+        "en": "BackPack install",
+        "ar": "تثبيت BackPack",
+        "tr": "BackPack kurulumu",
+        "ru": "Установка BackPack",
+        "de": "BackPack installieren",
+        "fr": "Installer BackPack",
+        "es": "Instalar BackPack",
+        "zh": "安装 BackPack"
+      },
+      "description": {
+        "fa": "بک‌پک را نصب می‌کند؛ روی هر دو سرور اجرا کنید.",
+        "en": "Installs BackPack; run it on both servers.",
+        "ar": "يثبّت BackPack؛ شغّله على كلا الخادمين.",
+        "tr": "BackPack'i kurar; her iki sunucuda da çalıştırın.",
+        "ru": "Устанавливает BackPack; запустите на обоих серверах.",
+        "de": "Installiert BackPack; auf beiden Servern ausführen.",
+        "fr": "Installe BackPack ; à lancer sur les deux serveurs.",
+        "es": "Instala BackPack; ejecútalo en ambos servidores.",
+        "zh": "安装 BackPack；需在两台服务器上都运行。"
+      }
+    },
+    {
+      "id": "backpackMenu",
+      "category": "tunnels",
+      "command": "sudo backpack",
+      "needsConfirm": true,
+      "title": {
+        "fa": "منوی بک‌پک",
+        "en": "BackPack menu",
+        "ar": "قائمة BackPack",
+        "tr": "BackPack menüsü",
+        "ru": "Меню BackPack",
+        "de": "BackPack-Menü",
+        "fr": "Menu BackPack",
+        "es": "Menú de BackPack",
+        "zh": "BackPack 菜单"
+      },
+      "description": {
+        "fa": "منوی مدیریت تانل بک‌پک را باز می‌کند.",
+        "en": "Opens the BackPack tunnel menu.",
+        "ar": "يفتح قائمة أنفاق BackPack.",
+        "tr": "BackPack tünel menüsünü açar.",
+        "ru": "Открывает меню туннелей BackPack.",
+        "de": "Öffnet das Tunnel-Menü von BackPack.",
+        "fr": "Ouvre le menu des tunnels BackPack.",
+        "es": "Abre el menú de túneles de BackPack.",
+        "zh": "打开 BackPack 隧道菜单。"
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'command_library.dart';
 import 'l10n.dart';
 import 'models.dart';
 
@@ -99,6 +100,9 @@ class Store extends ChangeNotifier {
   /// Commands the user ran (newest first), kept across sessions for suggestions.
   List<String> history = [];
 
+  /// "My GitHub commands" in the Commands tab (in the encrypted backup).
+  List<GhCommand> ghCommands = [];
+
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
     // Same keys since 1.0 ('settings', 'hosts', 'snippets', 'known_hosts' and
@@ -110,6 +114,49 @@ class Store extends ChangeNotifier {
     snippets = sn == null ? _defaultSnippets() : _list('snippets').map(Snippet.fromJson).toList();
     knownHosts = Map<String, String>.from(jsonDecode(_p.getString('known_hosts') ?? '{}'));
     history = _p.getStringList('cmd_history') ?? [];
+    try {
+      ghCommands = _list('gh_commands').map(GhCommand.fromJson).toList();
+    } catch (_) {
+      ghCommands = [];
+    }
+  }
+
+  /// Plain string preference (used by the command library cache).
+  String? pref(String key) => _p.getString(key);
+  Future<void> setPref(String key, String? value) => value == null ? _p.remove(key) : _p.setString(key, value);
+
+  // ---- my GitHub commands
+  Future<void> _saveGh() => _p.setString('gh_commands', jsonEncode(ghCommands.map((c) => c.toJson()).toList()));
+
+  Future<void> upsertGh(GhCommand c) async {
+    final i = ghCommands.indexWhere((x) => x.id == c.id);
+    if (i >= 0) {
+      ghCommands[i] = c;
+    } else {
+      ghCommands.add(c);
+    }
+    await _saveGh();
+    notifyListeners();
+  }
+
+  Future<void> deleteGh(GhCommand c) async {
+    ghCommands.removeWhere((x) => x.id == c.id);
+    await _saveGh();
+    notifyListeners();
+  }
+
+  Future<void> importGh(List<GhCommand> items, {required bool replace}) async {
+    if (replace) ghCommands = [];
+    for (final c in items) {
+      final i = ghCommands.indexWhere((x) => x.id == c.id);
+      if (i >= 0) {
+        ghCommands[i] = c;
+      } else {
+        ghCommands.add(c);
+      }
+    }
+    await _saveGh();
+    notifyListeners();
   }
 
   void addHistory(String cmd) {

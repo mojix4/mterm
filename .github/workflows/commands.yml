@@ -1,0 +1,51 @@
+name: Publish command library
+
+# Regenerates commands.json (the Ready commands library) from
+# lib/builtin_commands.dart and commits it to the public mojix4/mterm-releases
+# repo, where the app downloads it at most once a week. Commits only when the
+# file actually changed. Does not build or release the app.
+on:
+  schedule:
+    - cron: '17 3 * * 1' # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Generate commands.json
+        run: dart run tool/export_commands.dart release/commands.json
+
+      - name: Check out mterm-releases
+        uses: actions/checkout@v4
+        with:
+          repository: mojix4/mterm-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          path: releases-repo
+          ref: main
+
+      - name: Commit if changed
+        working-directory: releases-repo
+        run: |
+          cp ../release/commands.json commands.json
+          git add commands.json
+          if git diff --cached --quiet; then
+            echo "commands.json unchanged; nothing to publish"
+            exit 0
+          fi
+          git -c user.name=mojix4 -c user.email=mojix4@users.noreply.github.com \
+            commit -m "commands.json: update Ready commands library"
+          git push origin HEAD:main

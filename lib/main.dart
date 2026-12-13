@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n.dart';
+import 'library_sync.dart';
 import 'screens/files_screen.dart';
 import 'screens/hosts_screen.dart';
 import 'screens/lock_screen.dart';
@@ -16,6 +17,7 @@ final navKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Store.i.init();
+  LibrarySync.i.load();
   runApp(const MTermApp());
 }
 
@@ -38,6 +40,13 @@ class _MTermAppState extends State<MTermApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // weekly Ready-commands update (no-op when checked in the last 7 days)
+    WidgetsBinding.instance.addPostFrameCallback((_) => LibrarySync.i.maybeCheck());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) LibrarySync.i.maybeCheck();
   }
 
   @override

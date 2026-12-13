@@ -11,6 +11,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 
+import 'command_library.dart';
 import 'models.dart';
 import 'store.dart';
 
@@ -90,6 +91,7 @@ Future<Map<String, dynamic>> collectBackup() async {
     'settings': st.settings.toJson()..removeWhere((k, _) => _localOnlySettings.contains(k)),
     'knownHosts': st.knownHosts,
     'history': st.history,
+    'ghCommands': st.ghCommands.map((c) => c.toJson()).toList(),
   };
 }
 
@@ -126,6 +128,11 @@ Future<RestoreResult> applyBackup(Map<String, dynamic> j, {required bool replace
       (j['snippets'] as List? ?? []).whereType<Map>().map((e) => Snippet.fromJson(e.cast<String, dynamic>())).toList();
   final known = ((j['knownHosts'] as Map?) ?? {}).map((k, v) => MapEntry('$k', '$v'));
   final history = ((j['history'] as List?) ?? []).map((e) => '$e').toList();
+  final gh = (j['ghCommands'] as List? ?? [])
+      .whereType<Map>()
+      .map((e) => GhCommand.fromJson(e.cast<String, dynamic>()))
+      .where((c) => c.id.isNotEmpty && c.cmd.isNotEmpty)
+      .toList();
 
   if (replace) {
     for (final h in List.of(st.hosts)) {
@@ -147,6 +154,7 @@ Future<RestoreResult> applyBackup(Map<String, dynamic> j, {required bool replace
   await st.importSnippets(snippets, replace: replace);
   await st.importKnownHosts(known, replace: replace);
   await st.importHistory(history, replace: replace);
+  await st.importGh(gh, replace: replace);
   if (replace) {
     final keep = {for (final k in _localOnlySettings) k: st.settings.toJson()[k]};
     final set = ((j['settings'] as Map?) ?? {}).cast<String, dynamic>();

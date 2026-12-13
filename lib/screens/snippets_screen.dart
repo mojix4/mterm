@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../builtin_commands.dart';
+import '../command_library.dart';
 import '../l10n.dart';
+import '../library_sync.dart';
 import '../models.dart';
 import '../privacy.dart';
 import '../session.dart';
@@ -10,6 +11,7 @@ import '../store.dart';
 import '../themes.dart';
 import 'broadcast_screen.dart';
 import 'common.dart';
+import 'gh_command_screen.dart';
 
 class SnippetsScreen extends StatefulWidget {
   const SnippetsScreen({super.key});
@@ -26,7 +28,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Store.i,
+      listenable: Listenable.merge([Store.i, LibrarySync.i]),
       builder: (context, _) {
         final s = S.of(context);
         final p = context.pal;
@@ -109,23 +111,35 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
   }
 
   List<Widget> _readyList(S s, Palette p) {
-    bool match(BuiltinCommand c) =>
+    final lib = LibrarySync.i.library;
+    bool match(LibCommand c) =>
         q.isEmpty ||
-        builtinTitle(s.code, c).toLowerCase().contains(q) ||
-        builtinDesc(s.code, c).toLowerCase().contains(q) ||
+        c.title(s.code).toLowerCase().contains(q) ||
+        c.description(s.code).toLowerCase().contains(q) ||
         c.cmd.toLowerCase().contains(q);
-    final out = <Widget>[];
-    for (final cat in builtinCategories) {
-      final items = builtinCommands.where((c) => c.category == cat && match(c)).toList();
+    final out = <Widget>[_libraryStatus(s, p)];
+    var any = false;
+    for (final cat in lib.categories) {
+      final items = lib.commands.where((c) => c.category == cat.id && match(c)).toList();
       if (items.isEmpty) continue;
-      out.add(Section(title: builtinCategory(s.code, cat), children: [
+      any = true;
+      out.add(Section(title: cat.name(s.code), children: [
+        if (q.isEmpty && cat.description(s.code).isNotEmpty)
+          Padding(
+            key: ValueKey('cat-desc-${cat.id}'),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 2),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(cat.description(s.code), style: TextStyle(color: p.muted, fontSize: 12)),
+            ),
+          ),
         for (final c in items)
           ListTile(
             key: ValueKey('builtin-${c.id}'),
             leading: _bolt(p, ready: true),
-            title: Text(builtinTitle(s.code, c), style: const TextStyle(fontWeight: FontWeight.w700)),
+            title: Text(c.title(s.code), style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(builtinDesc(s.code, c),
+              Text(c.description(s.code),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12.5)),
               const SizedBox(height: 2),
               // Commands are always left-to-right, even in fa/ar.
@@ -139,8 +153,154 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
           ),
       ]));
     }
-    if (out.isEmpty) out.add(_nothing(s, p));
+    final gh = _ghList(s, p);
+    if (!any && gh.isEmpty) out.add(_nothing(s, p));
+    out.addAll(_ghSection(s, p, gh));
     return out;
+  }
+
+  /// "Updated …" line with the manual Update now button.
+  Widget _libraryStatus(S s, Palette p) {
+    final sync = LibrarySync.i;
+    final at = sync.lastUpdated;
+    final text = at == null
+        ? s['libBuiltin']
+        : s.f('libUpdatedAt', {'date': s.date(at.toLocal())});
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 0, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.cloud_sync_outlined, size: 18, color: p.muted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text,
+                key: const ValueKey('lib-updated'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: p.text)),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
+            child: TextButton.icon(
+              key: const ValueKey('lib-update-now'),
+              onPressed: sync.busy ? null : _updateNow,
+              icon: sync.busy
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.refresh, size: 18),
+              label: Text(s['libUpdateNow'], maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+        ]),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 26, end: 8),
+          child: Text(s['libAutoHint'], style: TextStyle(fontSize: 11.5, color: p.muted)),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _updateNow() async {
+    final s = S.of(context);
+    final r = await LibrarySync.i.check();
+    if (!mounted) return;
+    toast(
+        context,
+        switch (r) {
+          LibraryCheck.updated => s['libUpdated'],
+          LibraryCheck.upToDate => s['libUpToDate'],
+          _ => s['libUpdateFailed'],
+        });
+  }
+
+  List<GhCommand> _ghList(S s, Palette p) => Store.i.ghCommands
+      .where((c) =>
+          q.isEmpty ||
+          c.name.toLowerCase().contains(q) ||
+          c.description.toLowerCase().contains(q) ||
+          c.repo.toLowerCase().contains(q) ||
+          c.cmd.toLowerCase().contains(q))
+      .toList();
+
+  List<Widget> _ghSection(S s, Palette p, List<GhCommand> items) => [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(8, 18, 0, 0),
+          child: Row(children: [
+            Expanded(
+              child: Text(s['ghTitle'], style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+            TextButton.icon(
+              key: const ValueKey('gh-add'),
+              onPressed: () => openGhEditor(context, null),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(s['ghAdd']),
+            ),
+          ]),
+        ),
+        Section(children: [
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(s['ghHint'], style: TextStyle(color: p.muted, fontSize: 12.5)),
+            ),
+          for (final c in items)
+            ListTile(
+              key: ValueKey('gh-${c.id}'),
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration:
+                    BoxDecoration(color: p.green.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
+                child: Icon(c.fromRepo ? Icons.code : Icons.terminal, color: p.green),
+              ),
+              title: Row(children: [
+                Flexible(
+                  child: Text(c.name,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                if (c.changed) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    key: ValueKey('gh-changed-${c.id}'),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration:
+                        BoxDecoration(color: p.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(6)),
+                    child: Text(s['ghChanged'], style: TextStyle(color: p.amber, fontSize: 11, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ]),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (c.description.isNotEmpty || c.fromRepo)
+                  Text(c.description.isNotEmpty ? c.description : s.f('ghFromRepo', {'repo': c.repo}),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12.5)),
+                if (c.missing)
+                  Text(s['ghMissing'], style: TextStyle(color: p.red, fontSize: 12)),
+                const SizedBox(height: 2),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Ltr(c.cmd, style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 11.5, color: p.muted)),
+                ),
+              ]),
+              trailing: Icon(Icons.play_arrow_rounded, color: p.green),
+              onTap: () => _runGh(c),
+              onLongPress: () => openGhEditor(context, c),
+            ),
+        ]),
+        if (items.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(s['holdToEdit'], textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 12)),
+          ),
+      ];
+
+  /// Runs a GitHub command; a changed README text must be approved first.
+  Future<void> _runGh(GhCommand c) async {
+    var cur = c;
+    if (cur.changed) {
+      final r = await reviewGhChange(context, cur);
+      if (r == null || !mounted) return;
+      cur = r;
+    }
+    await _run(cur.cmd, confirmFirst: true);
   }
 
   Widget _nothing(S s, Palette p) => Padding(
@@ -159,10 +319,10 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
   }
 
   /// Run / copy / save-to-mine sheet for a built-in command.
-  Future<void> _builtinActions(BuiltinCommand c) async {
+  Future<void> _builtinActions(LibCommand c) async {
     final s = S.of(context);
     final p = context.pal;
-    final title = builtinTitle(s.code, c);
+    final title = c.title(s.code);
     final v = await showModalBottomSheet<String>(
       context: context,
       // grow to fit long commands so the actions never end up below the fold
@@ -174,7 +334,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text(builtinDesc(s.code, c), style: TextStyle(color: p.muted, fontSize: 13)),
+            Text(c.description(s.code), style: TextStyle(color: p.muted, fontSize: 13)),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -206,7 +366,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
     if (!mounted || v == null) return;
     switch (v) {
       case 'run':
-        await _run(c.cmd, confirmFirst: c.confirm);
+        await _run(c.cmd, confirmFirst: c.mustConfirm);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: c.cmd));
         if (mounted) toast(context, s['copied']);

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mterm/library_sync.dart';
 import 'package:mterm/main.dart';
 import 'package:mterm/session.dart';
 import 'package:mterm/store.dart';
@@ -108,7 +109,9 @@ Future<void> reloadStore() async {
   Store.i.hosts = [];
   Store.i.snippets = [];
   Store.i.knownHosts = {};
+  Store.i.ghCommands = [];
   await Store.i.init();
+  LibrarySync.i.load();
 }
 
 Future<void> setSize(WidgetTester t, Size logical, {double dpr = 3, double keyboard = 0}) async {
