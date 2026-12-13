@@ -611,7 +611,7 @@ void main() {
         await t.tap(find.text(longFa).first);
         await t.pumpAndSettle();
         expect(find.byType(TerminalView), findsOneWidget);
-        expect(find.text('اتصال دوباره'), findsOneWidget);
+        expect(find.byKey(const ValueKey('conn-retry')), findsOneWidget);
         t.view.resetViewInsets();
         await t.pumpAndSettle();
         await t.tap(find.byTooltip('دستورها'));

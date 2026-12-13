@@ -10,6 +10,10 @@
 - به‌روزرسانی هفتگی دستورات آماده از GitHub و بخش «دستورات GitHub من»
 - ویرایشگر SFTP: جست‌وجو و جایگزینی، بازگردانی (Undo) و نسخهٔ پشتیبان پیش از ذخیره
 - وارد کردن فایل کلید و فایل ‎~/.ssh/config
+- رفع گیر کردن روی «در حال اتصال»: حالا مرحلهٔ اتصال (TCP، دست‌دهی SSH، ورود، باز کردن ترمینال) زنده نشان داده می‌شود، دکمهٔ لغو دارد و حداکثر بعد از ۱۲ ثانیه (ورود: ۲۰ ثانیه) با پیام روشن متوقف می‌شود
+- پیام خطای اتصال واضح: آدرس اشتباه، پورت بسته/سرویس SSH خاموش، پاسخ ندادن (آی‌پی اشتباه، فایروال یا VPN بدون MTerm)، در دسترس نبودن شبکه؛ با «متوقف شد در»، جزئیات خطا و دکمه‌های «تلاش دوباره» و «ویرایش سرور»
+- اگر خواندن رمز ذخیره‌شده از حافظهٔ امن گوشی گیر کند، برنامه دیگر منتظر نمی‌ماند و رمز را می‌پرسد
+- ویندوز/مک/لینوکس: کپی با انتخاب متن و چسباندن با کلیک راست مثل PuTTY (قابل خاموش کردن در تنظیمات > ترمینال؛ Shift+کلیک راست = منو)
 
 ## English
 
@@ -23,3 +27,7 @@
 - Ready commands update weekly from GitHub, plus "My GitHub commands"
 - SFTP editor: find & replace, undo, and a snapshot before each save
 - Import a key file and your ~/.ssh/config
+- Fix: no more endless "Connecting…". The current stage (TCP, SSH handshake, login, opening the terminal) is shown live with a Cancel button, and a connect stops after 12 s (login: 20 s) with a clear message
+- Clear connect errors: wrong address, port closed / SSH not running, no answer (wrong IP, firewall, or a VPN that leaves MTerm out), network unreachable; with "Stopped at", error details, Retry and Edit server
+- If the phone's secure storage stalls while reading the saved password, the app asks for it instead of waiting forever
+- Windows/macOS/Linux: PuTTY-style copy on select and right-click paste (switch in Settings > Terminal; Shift+right-click opens the menu)

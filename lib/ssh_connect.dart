@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:dartssh2/dartssh2.dart';
 
+import 'connect_errors.dart';
 import 'models.dart';
 import 'socks5.dart';
 import 'store.dart';
@@ -61,7 +62,10 @@ Future<bool> Function(String, List<int>) hostKeyVerifier(Host host, HostKeyPromp
 /// and asks with [jumpPasswordPrompt] when it has no saved password).
 ///
 /// [onLink] gets the connection before authentication finishes, so the caller
-/// can close it if the user gives up meanwhile.
+/// can close it if the user gives up meanwhile. [cancel] aborts a connect in
+/// progress. Reaching the server (TCP, proxy, jump tunnel, SSH handshake) must
+/// finish within [timeout], else it fails with [ConnectTimeout]; time spent in
+/// the host key / password prompts does not count.
 Future<SshLink> openSsh(
   Host host, {
   required HostSecret secret,
@@ -71,7 +75,18 @@ Future<SshLink> openSsh(
   int keepAlive = 0,
   void Function(SshLink link)? onLink,
   int depth = 0,
+  ConnectCancel? cancel,
+  Duration timeout = connectTimeout,
+  Duration authTimeout = loginTimeout,
+  void Function(String stage)? onStage,
 }) async {
+  cancel?.check();
+  final deadline = DateTime.now().add(timeout);
+  Duration left() {
+    final d = deadline.difference(DateTime.now());
+    return d < const Duration(seconds: 1) ? const Duration(seconds: 1) : d;
+  }
+
   List<SSHKeyPair>? ids;
   if (host.auth == 'key' && secret.privateKey.trim().isNotEmpty) {
     ids = SSHKeyPair.fromPem(secret.privateKey.trim(), secret.passphrase.isEmpty ? null : secret.passphrase);
@@ -86,44 +101,132 @@ Future<SshLink> openSsh(
     }
     if (jump == null) throw JumpHostError(null, 'not found');
     if (depth >= 3) throw JumpHostError(jump, 'too many jump hosts');
+    stage(onStage, 'jump');
     try {
       via = await openSavedHost(jump,
-          hostKeyPrompt: hostKeyPrompt, passwordPrompt: jumpPasswordPrompt, keepAlive: keepAlive, depth: depth + 1);
-      socket = await via.client.forwardLocal(host.host, host.port).timeout(const Duration(seconds: 15));
+          hostKeyPrompt: hostKeyPrompt,
+          passwordPrompt: jumpPasswordPrompt,
+          keepAlive: keepAlive,
+          depth: depth + 1,
+          cancel: cancel,
+          timeout: timeout);
+      cancel?.check();
+      final v = via;
+      final remove = cancel?.onCancel(v.close);
+      try {
+        // the jump host opens the TCP connection to the target: same budget
+        socket = await v.client
+            .forwardLocal(host.host, host.port)
+            .timeout(timeout, onTimeout: () => throw ConnectTimeout('jump'));
+      } finally {
+        remove?.call();
+      }
+      cancel?.check();
     } catch (e) {
       via?.close();
-      if (e is JumpHostError) rethrow;
+      if (e is JumpHostError || e is ConnectCancelled) rethrow;
+      if (cancel?.cancelled ?? false) throw ConnectCancelled();
       throw JumpHostError(jump, e);
     }
   } else if (host.hasProxy) {
     // the jump host (above) uses its own proxy setting; a direct connection
     // goes through this host's SOCKS5 proxy
-    socket = await connectSocks5(host.proxyHost.trim(), host.proxyPort, host.host, host.port,
-        user: host.proxyUser, password: secret.proxyPassword, timeout: const Duration(seconds: 15));
+    stage(onStage, 'proxy');
+    try {
+      socket = await connectSocks5(host.proxyHost.trim(), host.proxyPort, host.host, host.port,
+          user: host.proxyUser, password: secret.proxyPassword, timeout: left());
+    } on TimeoutException {
+      throw ConnectTimeout('proxy', timeout);
+    }
+    if (cancel?.cancelled ?? false) {
+      socket.destroy();
+      throw ConnectCancelled();
+    }
   } else {
-    socket = await SSHSocket.connect(host.host, host.port, timeout: const Duration(seconds: 12));
+    stage(onStage, 'tcp');
+    socket = await tcpConnect(host.host, host.port, deadline: deadline, cancel: cancel);
   }
+  // Stage watchdog. handshake: the server must start the key exchange (we get
+  // its host key) before the deadline; a port that accepts TCP but is not an
+  // SSH server (wrong port, HTTP, a tarpit) would otherwise hang. auth: once
+  // the server key is accepted, logging in must finish within [authTimeout] of
+  // our own waiting; time spent in the host key / password dialogs is paused.
+  stage(onStage, 'handshake');
+  var current = 'handshake';
+  final watchdog = Completer<void>();
+  final active = Stopwatch()..start();
+  var budget = left();
+  var paused = 0;
+  void enter(String st, Duration b) {
+    if (current == st) return;
+    current = st;
+    budget = b;
+    active
+      ..reset()
+      ..start();
+    stage(onStage, st);
+  }
+
+  Future<T> userWait<T>(Future<T> Function() f) async {
+    paused++;
+    active.stop();
+    try {
+      return await f();
+    } finally {
+      if (--paused == 0) active.start();
+    }
+  }
+
+  final verify = hostKeyVerifier(host, hostKeyPrompt);
   final client = SSHClient(
     socket,
     username: host.user,
     identities: ids,
     keepAliveInterval: keepAlive > 0 ? Duration(seconds: keepAlive) : null,
-    onPasswordRequest: password,
+    onPasswordRequest: password == null
+        ? null
+        : () {
+            enter('auth', authTimeout);
+            return userWait(password);
+          },
     onUserInfoRequest: (req) async {
-      final p = await password?.call();
+      enter('auth', authTimeout);
+      final p = await userWait(() async => password?.call());
       return p == null ? null : req.prompts.map((_) => p).toList();
     },
-    onVerifyHostKey: hostKeyVerifier(host, hostKeyPrompt),
+    onVerifyHostKey: (type, fp) async {
+      final ok = await userWait(() => verify(type, fp));
+      enter('auth', authTimeout);
+      return ok;
+    },
   );
   final link = SshLink(client, via);
   onLink?.call(link);
+  final timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    if (paused > 0 || watchdog.isCompleted) return;
+    if (active.elapsed > budget) watchdog.completeError(ConnectTimeout(current, current == 'auth' ? authTimeout : timeout));
+  });
+  final remove = cancel?.onCancel(() {
+    if (!watchdog.isCompleted) watchdog.completeError(ConnectCancelled());
+  });
   try {
-    await client.authenticated;
+    await Future.any([client.authenticated, watchdog.future]);
   } catch (_) {
     link.close();
+    if (cancel?.cancelled ?? false) throw ConnectCancelled();
     rethrow;
+  } finally {
+    timer.cancel();
+    remove?.call();
   }
   return link;
+}
+
+/// Reports a connect stage (tcp, proxy, jump, handshake, auth) to [cb].
+void stage(void Function(String)? cb, String st) {
+  try {
+    cb?.call(st);
+  } catch (_) {}
 }
 
 /// Connects to a saved host with its stored login. Asks for the password with
@@ -135,8 +238,12 @@ Future<SshLink> openSavedHost(
   PasswordPrompt? passwordPrompt,
   int keepAlive = 0,
   int depth = 0,
+  ConnectCancel? cancel,
+  Duration timeout = connectTimeout,
+  void Function(String stage)? onStage,
 }) async {
-  final sec = await Store.i.secret(host.id);
+  stage(onStage, 'storage');
+  final sec = await Store.i.secretOrEmpty(host.id);
   var pw = sec.password;
   var remember = false;
   var typed = false;
@@ -165,7 +272,10 @@ Future<SshLink> openSavedHost(
           password: password,
           jumpPasswordPrompt: passwordPrompt,
           keepAlive: keepAlive,
-          depth: depth);
+          depth: depth,
+          cancel: cancel,
+          timeout: timeout,
+          onStage: onStage);
       if (typed && remember && pw != sec.password) await Store.i.savePassword(host.id, pw);
       return link;
     } on SSHAuthFailError {

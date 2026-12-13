@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:dartssh2/dartssh2.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
+import 'connect_errors.dart';
 import 'forwarding.dart';
 import 'keys.dart';
 import 'l10n.dart';
@@ -40,7 +40,9 @@ class TermSession extends ChangeNotifier {
     };
   }
 
-  final Host host;
+  /// The server; replaced when the user fixes it with "Edit server" after a
+  /// failed connect ([useEditedHost]).
+  Host host;
   late final Terminal terminal;
   bool _transient;
 
@@ -71,6 +73,20 @@ class TermSession extends ChangeNotifier {
   /// current language after a language switch. Null when [error] is free text.
   String? errorKey;
   String? errorArg;
+
+  /// The raw error of the last failure (shown under "Details").
+  String? errorDetails;
+
+  /// Network failure class of the last error (null: not a network problem).
+  NetFailure? failure;
+
+  /// Stage the current (or last) connect attempt is at: storage, tcp, proxy,
+  /// jump, handshake, auth, shell. Shown while connecting and, after a
+  /// failure, as "Stopped at: …".
+  String? connectStage;
+
+  /// Cancels the connect in progress (close / reconnect).
+  ConnectCancel? _cancel;
   String? title;
 
   /// Asks for a password when none is saved or the saved one is rejected.
@@ -108,6 +124,11 @@ class TermSession extends ChangeNotifier {
     error = null;
     errorKey = null;
     errorArg = null;
+    errorDetails = null;
+    failure = null;
+    _cancel?.cancel();
+    final cancel = _cancel = ConnectCancel();
+    connectStage = 'storage';
     notifyListeners();
     _info('Connecting to ${host.host}:${host.port} …');
     final usesPassword = host.auth == 'password';
@@ -128,7 +149,28 @@ class TermSession extends ChangeNotifier {
     }
 
     try {
-      final sec = _transient ? HostSecret() : await Store.i.secret(host.id);
+      // Each stage is written to the terminal (ASCII, see _info) so a stall
+      // shows where it happened.
+      void onStage(String st) {
+        if (stale()) return;
+        connectStage = st;
+        final msg = switch (st) {
+          'tcp' => 'Opening TCP connection to ${host.host}:${host.port} ...',
+          'proxy' => 'Connecting through SOCKS5 proxy ${host.proxyHost}:${host.proxyPort} ...',
+          'jump' => 'Connecting through the jump host ...',
+          'handshake' => 'TCP connected. SSH handshake ...',
+          'auth' => 'Server key OK. Logging in as ${host.user} ...',
+          _ => null,
+        };
+        if (msg != null) _info(msg);
+        notifyListeners();
+      }
+
+      var sec = HostSecret();
+      if (!_transient) {
+        sec = await Store.i.secretOrEmpty(host.id, timeout: storageTimeout);
+        if (stale()) return;
+      }
       pw = _typedPw ?? sec.password;
       final link = await openSsh(
         host,
@@ -137,6 +179,8 @@ class TermSession extends ChangeNotifier {
         password: password,
         jumpPasswordPrompt: passwordPrompt,
         keepAlive: Store.i.settings.keepAlive,
+        cancel: cancel,
+        onStage: onStage,
         onLink: (l) {
           if (stale()) {
             l.close();
@@ -156,9 +200,10 @@ class TermSession extends ChangeNotifier {
           _info('Could not save the password on this device; it will be asked again next time');
         }
       }
-      final shell = await client.shell(
-        pty: SSHPtyConfig(type: 'xterm-256color', width: terminal.viewWidth, height: terminal.viewHeight),
-      );
+      onStage('shell');
+      final shell = await client
+          .shell(pty: SSHPtyConfig(type: 'xterm-256color', width: terminal.viewWidth, height: terminal.viewHeight))
+          .timeout(shellTimeout, onTimeout: () => throw ConnectTimeout('shell', shellTimeout));
       if (stale()) {
         // closed or reconnected while we were logging in
         shell.close();
@@ -208,7 +253,7 @@ class TermSession extends ChangeNotifier {
         if (!stale() && status == SessStatus.connected) _send('$extra\r');
       }
     } catch (e) {
-      if (stale()) return;
+      if (stale() || e is ConnectCancelled) return;
       _link?.close();
       _link = null;
       final (key, arg) = _explain(e);
@@ -226,15 +271,29 @@ class TermSession extends ChangeNotifier {
           return connect(prompt);
         }
       }
-      status = SessStatus.failed;
-      errorKey = key;
-      errorArg = arg;
-      error = key == null ? arg : S.current.f(key, {'msg': arg ?? ''});
-      _info('');
-      terminal.write('\x1b[31m✕ Connection failed\x1b[0m \x1b[90m($e)\x1b[0m\r\n');
-      notifyListeners();
+      _fail(e);
     }
   }
+
+  /// Ends a connect attempt with [e]: failed state, readable reason, hint and
+  /// raw details for the error card.
+  void _fail(Object e) {
+    final (key, arg) = _explain(e);
+    if (e is ConnectTimeout) connectStage = e.stage;
+    status = SessStatus.failed;
+    errorKey = key;
+    errorArg = arg;
+    errorDetails = '$e';
+    failure = classifyNetError(e is JumpHostError ? e.cause : e);
+    error = key == null ? arg : S.current.f(key, {'msg': arg ?? ''});
+    _info('');
+    terminal.write('\x1b[31m✕ Connection failed\x1b[0m \x1b[90m(at ${connectStage ?? '?'}: $e)\x1b[0m\r\n');
+    notifyListeners();
+  }
+
+  /// Test hook: fails the session with [e] as if connecting had thrown it.
+  @visibleForTesting
+  void debugFail(Object e) => _fail(e);
 
   /// Stores a Quick connect host like one added by hand (label = its address)
   /// and, when the user typed it in the form or ticked "Remember password",
@@ -256,6 +315,18 @@ class TermSession extends ChangeNotifier {
     status = st;
     notifyListeners();
   }
+
+  /// After the user edited this server (from the failed-connect card), takes
+  /// the saved version so Retry uses the new address / port / login.
+  void useEditedHost() {
+    for (final h in Store.i.hosts) {
+      if (h.id == host.id) host = h;
+    }
+    notifyListeners();
+  }
+
+  /// Hint key for the last error (what to check), or null.
+  String? get errorHint => status == SessStatus.failed ? errorHintKey(errorKey) : null;
 
   /// [error] in the language of [s] (falls back to the stored text).
   String? errorIn(S s) => errorKey == null ? error : s.f(errorKey!, {'msg': errorArg ?? ''});
@@ -288,27 +359,46 @@ class TermSession extends ChangeNotifier {
     }
     // The transport closing early (host key rejected, network drop) surfaces as an
     // auth abort; explain the real cause instead of blaming the password.
+    if (e is ConnectTimeout) {
+      return (
+        switch (e.stage) {
+          'handshake' => 'errHandshakeTimeout',
+          'auth' => 'errAuthTimeout',
+          'shell' => 'errShellTimeout',
+          _ => 'errTimeout',
+        },
+        null
+      );
+    }
     if (e is SSHAuthAbortError) {
       final r = e.reason;
       if (r is SSHHostkeyError || r is SSHHandshakeError) return _explain(r!);
       if (r is SSHSocketError) return ('errAuthDropped', null);
       if (e.message.contains('timed out')) return ('errTimeout', null);
     }
-    if (e is Socks5Error) return ('errProxy', e.message);
+    if (e is Socks5Error) {
+      final f = classifyNetError(e);
+      if (f == null) return ('errProxy', e.message);
+      // the proxy reached out to the server for us and reported why it failed
+      final (k, _) = _netKey(f);
+      return ('errProxy', S.current[k]);
+    }
     if (e is SSHAuthFailError || e is SSHAuthAbortError) return ('errAuth', null);
     if (e is SSHHostkeyError) return ('errHostKey', null);
     if (e is SSHHandshakeError) return ('errHandshake', null);
     if (e is SSHKeyDecryptError) return ('errKeyPass', null);
     if (e is SSHKeyDecodeError) return ('invalidKey', null);
-    if (e is TimeoutException) return ('errTimeout', null);
-    if (e is SocketException) {
-      final m = e.osError?.message ?? e.message;
-      if (m.contains('refused')) return ('errRefused', null);
-      if (m.contains('lookup') || m.contains('host')) return ('errNotFound', null);
-      return ('errUnreachable', m);
-    }
+    final f = classifyNetError(e);
+    if (f != null) return _netKey(f);
     return (null, e.toString());
   }
+
+  static (String, String?) _netKey(NetFailure f) => switch (f) {
+        NetFailure.dns => ('errNotFound', null),
+        NetFailure.refused => ('errRefused', null),
+        NetFailure.timeout => ('errTimeout', null),
+        NetFailure.unreachable => ('errUnreachable', null),
+      };
 
   // ---- input
   void _onOutput(String data) {
@@ -446,6 +536,7 @@ class TermSession extends ChangeNotifier {
   SSHClient? get client => status == SessStatus.connected ? _client : null;
 
   Future<void> reconnect(HostKeyPrompt prompt) async {
+    _cancel?.cancel();
     _gen++; // the old connection's close events must not mark the new one closed
     _endConnection();
     _shell?.close();
@@ -457,6 +548,7 @@ class TermSession extends ChangeNotifier {
   }
 
   void close() {
+    _cancel?.cancel();
     _gen++;
     _endConnection();
     _shell?.close();

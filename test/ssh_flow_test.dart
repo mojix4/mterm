@@ -252,15 +252,15 @@ void main() {
     await t.tap(find.text('اعتماد و اتصال'));
     await waitFor(t, () => find.text('رمز اشتباه بود، دوباره وارد کنید').evaluate().isNotEmpty,
         reason: 'password asked again');
-    await t.tap(find.widgetWithText(TextButton, 'انصراف'));
+    await t.tap(find.widgetWithText(TextButton, 'انصراف').last);
     await waitFor(t, () => s.status == SessStatus.failed);
     await t.pump(const Duration(milliseconds: 400));
     expect(s.error, 'نام کاربری، رمز یا کلید اشتباه است');
     // the terminal grid cannot shape RTL text, so app messages inside it must not be Persian
     expect(RegExp('[\u0600-\u06FF]').hasMatch(bufferOf(s)), isFalse, reason: bufferOf(s));
     expect(bufferOf(s), contains('Connection failed'));
-    expect(find.widgetWithText(Row, 'نام کاربری، رمز یا کلید اشتباه است'), findsWidgets);
-    expect(find.widgetWithText(FilledButton, 'اتصال دوباره'), findsOneWidget);
+    expect(find.byKey(const ValueKey('conn-error-reason')), findsOneWidget);
+    expect(find.byKey(const ValueKey('conn-retry')), findsOneWidget);
     expect(secure['pw_h'], 'definitely-wrong', reason: 'cancel must not touch the saved password');
     // back in the list the open session shows the error too
     await t.tap(find.byType(BackButton));
@@ -412,7 +412,7 @@ void main() {
     expect(Store.i.knownFingerprint(sshHost, sshPort), 'aa:bb:cc');
 
     // reconnect and accept the new key on purpose
-    await t.tap(find.widgetWithText(FilledButton, 'اتصال دوباره'));
+    await t.tap(find.byKey(const ValueKey('conn-retry')));
     await waitFor(t, () => find.text('به هر حال وصل شو').evaluate().isNotEmpty);
     await t.tap(find.text('به هر حال وصل شو'));
     await waitFor(t, () => s.status == SessStatus.connected);

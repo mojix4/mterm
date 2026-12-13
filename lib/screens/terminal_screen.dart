@@ -18,7 +18,8 @@ import '../store.dart';
 import '../themes.dart';
 import 'common.dart';
 import 'files_screen.dart';
-import 'host_edit_screen.dart' show ForwardRuleDialog;
+import 'connect_error.dart';
+import 'host_edit_screen.dart' show ForwardRuleDialog, HostEditScreen;
 import 'quick_connect.dart';
 import 'tools_screen.dart';
 import '../suggest.dart';
@@ -84,6 +85,32 @@ const allBarKeys = [
 /// Windows / Linux / macOS (hardware keyboard, wide windows).
 bool get isDesktop => const {TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS}
     .contains(defaultTargetPlatform);
+
+/// PuTTY-style mouse copy/paste is active (desktop + the Settings switch).
+bool get copyOnSelectActive => isDesktop && Store.i.settings.copyOnSelect;
+
+/// Copy-on-select: after a mouse button is released over the terminal, puts
+/// the selection (if any) on the clipboard and keeps it highlighted.
+void copyOnMouseUp(PointerUpEvent e, TerminalController c, Terminal t) {
+  if (e.kind != PointerDeviceKind.mouse || !copyOnSelectActive) return;
+  // let the gesture (drag / double-click) finish updating the selection first
+  scheduleMicrotask(() {
+    final sel = c.selection;
+    if (sel == null) return;
+    final text = t.buffer.getText(sel);
+    if (text.trim().isNotEmpty) Clipboard.setData(ClipboardData(text: text));
+  });
+}
+
+/// Right-click on the terminal (desktop): pastes when copy-on-select is on,
+/// unless Shift is held; otherwise [menu] opens the Copy / Paste menu.
+Future<void> terminalRightClick(Offset at, Future<void> Function() paste, void Function(Offset) menu) async {
+  if (copyOnSelectActive && !HardwareKeyboard.instance.isShiftPressed) {
+    await paste();
+  } else {
+    menu(at);
+  }
+}
 
 /// Width from which the terminal can show two sessions side by side.
 const splitMinWidth = 900.0;
@@ -207,6 +234,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _onUp(PointerEvent e) {
+    if (e is PointerUpEvent) copyOnMouseUp(e, controller, s.terminal);
     _pointers.remove(e.pointer);
     _holdTimer?.cancel();
     if (_held && _holdAt != null && e is PointerUpEvent && _pointers.isEmpty) {
@@ -563,6 +591,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
                         autofocus: true,
                         theme: theme,
                         deleteDetection: true,
+                        onSecondaryTapUp: (d, _) => terminalRightClick(d.globalPosition, () async {
+                          await _paste();
+                          focus.requestFocus();
+                        }, _showEditMenu),
                         padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
                         cursorType: cursorTypeFor(st.cursor),
                         textStyle: TerminalStyle(
@@ -572,8 +604,18 @@ class _TerminalScreenState extends State<TerminalScreen> {
                         ),
                       ),
                       if (sugg.isNotEmpty && s.status == SessStatus.connected) _predictions(sugg, box, light),
-                      if (s.status == SessStatus.failed || s.status == SessStatus.closed)
+                      if (s.status == SessStatus.failed)
+                        Positioned.fill(
+                          child: Directionality(
+                            textDirection: l.direction,
+                            child: ConnectErrorView(session: s, onRetry: _reconnect, onEdit: s.transient ? null : _editHost),
+                          ),
+                        ),
+                      if (s.status == SessStatus.closed)
                         Positioned(left: 12, right: 12, bottom: 12, child: _reconnectBanner()),
+                      if (s.status == SessStatus.connecting)
+                        Positioned(
+                            left: 12, right: 12, bottom: 12, child: ConnectingBanner(session: s, onCancel: s.close)),
                     ])),
                   ),
                 ), theme, light),
@@ -918,6 +960,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
     s.reconnect(hostKeyPrompt);
   }
 
+  /// Opens the server form from the failed-connect card; after a save, retries
+  /// with the new details.
+  Future<void> _editHost() async {
+    final before = Store.i.hosts.where((h) => h.id == s.host.id).firstOrNull;
+    if (before == null) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditScreen(host: before)));
+    if (!mounted) return;
+    final after = Store.i.hosts.where((h) => h.id == s.host.id).firstOrNull;
+    if (after == null || identical(after, before)) return; // cancelled
+    s.useEditedHost();
+    _reconnect();
+  }
+
   Widget _dot() {
     final p = context.pal;
     final c = switch (s.status) {
@@ -1078,11 +1133,20 @@ class _SplitPaneState extends State<SplitPane> {
           ]),
         ),
         Expanded(
-          child: TerminalView(
+          child: Listener(
+           onPointerUp: (e) => copyOnMouseUp(e, controller, s.terminal),
+           child: TerminalView(
             s.terminal,
             controller: controller,
             focusNode: focus,
             theme: widget.theme,
+            onSecondaryTapUp: copyOnSelectActive
+                ? (d, _) async {
+                    if (HardwareKeyboard.instance.isShiftPressed) return;
+                    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+                    if (t != null && t.isNotEmpty) s.terminal.paste(t);
+                  }
+                : null,
             shortcuts: terminalShortcuts(),
                         // Windows: read keys straight from the keyboard; the IME text
                         // channel can drop typing there.
@@ -1094,6 +1158,7 @@ class _SplitPaneState extends State<SplitPane> {
               fontFamily: 'JetBrainsMono',
               fontFamilyFallback: const ['monospace', 'Vazirmatn', 'Noto Color Emoji'],
             ),
+           ),
           ),
         ),
       ]),

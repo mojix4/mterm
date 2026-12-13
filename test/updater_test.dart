@@ -66,9 +66,9 @@ void main() {
 
     test('every bullet of the notes file is shown', () {
       final en = releaseNotesFor(notesFile, 'en').text.split('\n');
-      expect(en.length, 10);
+      expect(en.length, 14);
       expect(en.every((l) => l.startsWith('• ')), isTrue);
-      expect(releaseNotesFor(notesFile, 'fa').text.split('\n').length, 10);
+      expect(releaseNotesFor(notesFile, 'fa').text.split('\n').length, 14);
     });
 
     test('plain bodies, markdown and limits', () {

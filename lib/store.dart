@@ -37,6 +37,11 @@ class AppSettings {
   /// button on the servers list). Terminal output is not touched.
   bool privacy = false;
 
+  /// Desktop (Windows / macOS / Linux), PuTTY-style: selecting text with the
+  /// mouse copies it, right-click pastes (Shift+right-click opens the menu).
+  /// Not used on phones.
+  bool copyOnSelect = true;
+
   static const defaultKeys = [
     'esc', 'tab', 'ctrl', 'alt', '←', '↑', '↓', '→', '|', '/', '-', '~', 'home', 'end', '^C', 'paste'
   ];
@@ -58,6 +63,7 @@ class AppSettings {
         'lockAfter': lockAfter,
         'logSessions': logSessions,
         'privacy': privacy,
+        'copyOnSelect': copyOnSelect,
       };
 
   void load(Map<String, dynamic> j) {
@@ -77,6 +83,7 @@ class AppSettings {
     lockAfter = j['lockAfter'] ?? lockAfter;
     logSessions = j['logSessions'] ?? logSessions;
     privacy = j['privacy'] ?? privacy;
+    copyOnSelect = j['copyOnSelect'] ?? copyOnSelect;
   }
 }
 
@@ -254,6 +261,15 @@ class Store extends ChangeNotifier {
         passphrase: await _read('pp_$id'),
         proxyPassword: await _read('pxp_$id'),
       );
+
+  /// [secret], but a keystore that stalls (seen on some Android phones) gives
+  /// an empty secret after [storageTimeout] instead of hanging the connect;
+  /// the password is then asked for.
+  Future<HostSecret> secretOrEmpty(String id, {Duration timeout = const Duration(seconds: 6)}) =>
+      secret(id).timeout(timeout, onTimeout: () {
+        debugPrint('secure storage read for $id timed out');
+        return HostSecret();
+      });
 
   /// A failed read (e.g. keystore hiccup) is treated as "not saved" so the app
   /// asks for the password instead of crashing; nothing is deleted.

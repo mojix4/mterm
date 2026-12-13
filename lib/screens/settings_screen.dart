@@ -82,6 +82,17 @@ class SettingsScreen extends StatelessWidget {
                 trailing: Icon(Icons.chevron_right, color: p.muted),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeysEditor())),
               ),
+              if (isDesktop)
+                SwitchListTile(
+                  key: const ValueKey('copy-on-select'),
+                  title: Text(s['copyOnSelect']),
+                  subtitle: Text(s['copyOnSelectHint'], style: TextStyle(color: p.muted)),
+                  value: st.copyOnSelect,
+                  onChanged: (v) {
+                    st.copyOnSelect = v;
+                    _save();
+                  },
+                ),
               SwitchListTile(
                 title: Text(s['vibrateOnBell']),
                 value: st.vibrate,
