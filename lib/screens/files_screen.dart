@@ -86,8 +86,10 @@ class SftpBrowser extends StatefulWidget {
 
 class SftpBrowserState extends State<SftpBrowser> {
   SshLink? _link;
+  SSHClient? _client;
   RemoteFs? fs;
   String path = '';
+  String _home = '/';
   List<RemoteEntry> entries = [];
   bool loading = true;
   String? error;
@@ -124,10 +126,12 @@ class SftpBrowserState extends State<SftpBrowser> {
         _link = link;
         client = link.client;
       }
+      _client = client;
       final f = await RemoteFs.open(client);
       if (!mounted) return f.close();
       fs = f;
-      await cd(await f.home());
+      _home = await f.home();
+      await cd(_home);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -248,6 +252,107 @@ class SftpBrowserState extends State<SftpBrowser> {
     }
   }
 
+  /// "Go to path": absolute, ~/…, or relative to the current folder.
+  Future<void> goTo() async {
+    final s = S.of(context);
+    final t = await _ask(s['goToPath'], s['path'], initial: path);
+    if (t == null || t.isEmpty) return;
+    await cd(resolveRemotePath(t, path, _home));
+  }
+
+  /// Uploads a whole folder from this device into the current folder.
+  Future<void> uploadFolder() async {
+    final s = S.of(context);
+    String? local;
+    try {
+      local = await pickFolderFromDevice();
+    } catch (e) {
+      _fail(e);
+      return;
+    }
+    if (local == null || !mounted) return;
+    final dir = Directory(local);
+    final name = dir.uri.pathSegments.where((x) => x.isNotEmpty).lastOrNull ?? 'folder';
+    if (entries.any((e) => e.name == name) &&
+        !await confirm(context, s['replaceTitle'], s.f('replaceBody', {'name': name}), ok: s['replace'])) {
+      return;
+    }
+    final n = await _run(s.f('uploading', {'name': name}), () async {
+      try {
+        await dir.list().first.timeout(const Duration(seconds: 5), onTimeout: () => dir);
+      } on FileSystemException {
+        throw StateError(s['folderNotReadable']);
+      } on StateError {
+        // empty folder
+      }
+      return fs!.uploadDir(dir, joinRemote(path, name), onFile: (rel) {
+        if (mounted) setState(() => busy = s.f('uploading', {'name': rel}));
+      });
+    });
+    if (n != null && mounted) toast(context, s.f('uploadedFiles', {'n': s.num(n), 'name': name}));
+    await refresh();
+  }
+
+  /// Downloads a folder as one .tar.gz made on the server (tar).
+  Future<void> downloadFolder(RemoteEntry e) async {
+    final s = S.of(context);
+    final c = _client;
+    if (c == null) return;
+    final bytes = await _run(s.f('downloading', {'name': e.name}), () async {
+      final sess = await c.execute(tarFolderCommand(path, e.name));
+      final out = BytesBuilder(copy: false);
+      final err = BytesBuilder(copy: false);
+      final done = Completer<void>();
+      var open = 2;
+      void end() {
+        if (--open == 0 && !done.isCompleted) done.complete();
+      }
+
+      sess.stdout.listen(out.add, onDone: end, onError: (_) => end());
+      sess.stderr.listen(err.add, onDone: end, onError: (_) => end());
+      await done.future;
+      await sess.done;
+      if ((sess.exitCode ?? 0) != 0 || out.isEmpty) {
+        final msg = String.fromCharCodes(err.takeBytes()).trim();
+        throw StateError(msg.isEmpty ? 'tar failed' : msg);
+      }
+      return out.takeBytes();
+    });
+    if (bytes == null || !mounted) return;
+    try {
+      final where = await saveToDevice('${e.name}.tar.gz', bytes);
+      if (where != null && mounted) toast(context, s.f('savedTo', {'path': where}));
+    } catch (err) {
+      _fail(err);
+    }
+  }
+
+  /// Permissions dialog (owner / group / others x read / write / run, or the
+  /// number like 755).
+  Future<void> permissions(RemoteEntry e) async {
+    final s = S.of(context);
+    final p = joinRemote(path, e.name);
+    var mode = e.mode;
+    if (mode == null) {
+      try {
+        mode = ((await fs!.sftp.stat(p)).mode?.value ?? 0) & 0x1ff;
+      } catch (err) {
+        _fail(err);
+        return;
+      }
+    }
+    if (!mounted) return;
+    final r = await showDialog<int>(context: context, builder: (_) => PermissionsDialog(name: e.name, mode: mode!));
+    if (r == null || r == mode) return;
+    if (_blocked(p)) return;
+    final ok = await _run(s['permissions'], () async {
+      await fs!.chmod(p, r);
+      return true;
+    });
+    if (ok == true && mounted) toast(context, s.f('permissionsSet', {'mode': modeOctal(r)}));
+    await refresh();
+  }
+
   /// Refuses system paths with a message (true = blocked).
   bool _blocked(String p) {
     if (!isCriticalPath(p)) return false;
@@ -306,7 +411,15 @@ class SftpBrowserState extends State<SftpBrowser> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Ltr(e.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           ),
-          if (e.isDir) ListTile(leading: const Icon(Icons.folder_open), title: Text(s['open']), onTap: () => Navigator.pop(c, 'open')),
+          if (e.isDir) ...[
+            ListTile(leading: const Icon(Icons.folder_open), title: Text(s['open']), onTap: () => Navigator.pop(c, 'open')),
+            if (_client != null)
+              ListTile(
+                  key: const ValueKey('sftp-dl-folder'),
+                  leading: const Icon(Icons.download),
+                  title: Text(s['downloadFolder']),
+                  onTap: () => Navigator.pop(c, 'dlfolder')),
+          ],
           if (!e.isDir) ...[
             ListTile(
                 leading: const Icon(Icons.edit_note),
@@ -321,6 +434,12 @@ class SftpBrowserState extends State<SftpBrowser> {
               title: Text(s['rename']),
               onTap: () => Navigator.pop(c, 'rename')),
           ListTile(
+              key: const ValueKey('sftp-perms'),
+              leading: const Icon(Icons.lock_outline),
+              title: Text(s['permissions']),
+              trailing: e.mode == null ? null : Ltr(modeOctal(e.mode!), style: TextStyle(color: p.muted)),
+              onTap: () => Navigator.pop(c, 'perms')),
+          ListTile(
               leading: Icon(Icons.delete_outline, color: p.red),
               title: Text(s['delete'], style: TextStyle(color: p.red)),
               onTap: () => Navigator.pop(c, 'delete')),
@@ -334,6 +453,10 @@ class SftpBrowserState extends State<SftpBrowser> {
         await edit(e);
       case 'download':
         await download(e);
+      case 'dlfolder':
+        await downloadFolder(e);
+      case 'perms':
+        await permissions(e);
       case 'rename':
         await rename(e);
       case 'delete':
@@ -362,7 +485,12 @@ class SftpBrowserState extends State<SftpBrowser> {
           titleSpacing: 0,
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(hostTitle(widget.host), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            if (path.isNotEmpty) Ltr(path, style: TextStyle(fontSize: 12, color: p.muted)),
+            if (path.isNotEmpty)
+              InkWell(
+                key: const ValueKey('sftp-path'),
+                onTap: ready ? goTo : null,
+                child: Ltr(path, style: TextStyle(fontSize: 12, color: p.muted)),
+              ),
           ]),
           actions: [
             if (ready) ...[
@@ -377,6 +505,18 @@ class SftpBrowserState extends State<SftpBrowser> {
                   icon: const Icon(Icons.create_new_folder_outlined),
                   onPressed: busy == null ? newFolder : null),
               IconButton(tooltip: s['refresh'], icon: const Icon(Icons.refresh), onPressed: refresh),
+              PopupMenuButton<String>(
+                key: const ValueKey('sftp-more'),
+                enabled: busy == null,
+                onSelected: (v) {
+                  if (v == 'goto') goTo();
+                  if (v == 'upfolder') uploadFolder();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(key: const ValueKey('sftp-goto'), value: 'goto', child: Text(s['goToPath'])),
+                  PopupMenuItem(key: const ValueKey('sftp-upfolder'), value: 'upfolder', child: Text(s['uploadFolder'])),
+                ],
+              ),
             ],
           ],
           bottom: busy != null || loading
@@ -439,11 +579,13 @@ class SftpBrowserState extends State<SftpBrowser> {
               alignment: AlignmentDirectional.centerStart,
               child: Ltr(e.name, style: const TextStyle(fontSize: 14.5)),
             ),
-            subtitle: e.isDir
+            subtitle: e.isDir && e.mode == null
                 ? null
                 : Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: Ltr(formatSize(e.size), style: TextStyle(color: p.muted, fontSize: 12)),
+                    child: Ltr(
+                        [if (!e.isDir) formatSize(e.size), if (e.mode != null) modeString(e.mode!)].join('  '),
+                        style: TextStyle(color: p.muted, fontSize: 12)),
                   ),
             trailing: IconButton(
               icon: Icon(Icons.more_vert, color: p.muted),
@@ -453,6 +595,76 @@ class SftpBrowserState extends State<SftpBrowser> {
             onLongPress: () => _actions(e),
           ),
       ]),
+    );
+  }
+}
+
+/// Owner / group / others x read / write / run checkboxes plus the octal
+/// number; returns the new permission bits.
+class PermissionsDialog extends StatefulWidget {
+  const PermissionsDialog({super.key, required this.name, required this.mode});
+  final String name;
+  final int mode;
+  @override
+  State<PermissionsDialog> createState() => _PermissionsDialogState();
+}
+
+class _PermissionsDialogState extends State<PermissionsDialog> {
+  late int mode = widget.mode & 0x1ff;
+  late final octal = TextEditingController(text: modeOctal(mode));
+
+  void _set(int bit, bool on) => setState(() {
+        mode = on ? mode | bit : mode & ~bit;
+        octal.text = modeOctal(mode);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final rows = [('owner', 6), ('group', 3), ('others', 0)];
+    final cols = [('read', 2), ('write', 1), ('execute', 0)];
+    return AlertDialog(
+      title: Text(s['permissions']),
+      scrollable: true,
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Ltr(widget.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Table(
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          children: [
+            TableRow(children: [
+              const SizedBox(),
+              for (final (k, _) in cols) Center(child: Text(s['perm_$k'], style: const TextStyle(fontSize: 12))),
+            ]),
+            for (final (rk, shift) in rows)
+              TableRow(children: [
+                Text(s['perm_$rk'], style: const TextStyle(fontSize: 13)),
+                for (final (ck, b) in cols)
+                  Checkbox(
+                    key: ValueKey('perm-$rk-$ck'),
+                    value: mode & (1 << (shift + b)) != 0,
+                    onChanged: (v) => _set(1 << (shift + b), v ?? false),
+                  ),
+              ]),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('perm-octal'),
+          controller: octal,
+          textDirection: TextDirection.ltr,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: s['permNumber'], helperText: modeString(mode)),
+          onChanged: (v) {
+            final m = parseMode(v);
+            if (m != null) setState(() => mode = m);
+          },
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s['cancel'])),
+        FilledButton(key: const ValueKey('perm-save'), onPressed: () => Navigator.pop(context, mode), child: Text(s['save'])),
+      ],
     );
   }
 }

@@ -1,14 +1,19 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../keybar.dart';
 import '../l10n.dart';
 import '../store.dart';
 import '../themes.dart';
 import '../updater.dart';
 import 'common.dart';
 import 'data_screens.dart';
+import 'key_panel.dart' show volumeLabel;
+import 'keyboard_screen.dart';
+import 'keychain_screen.dart';
 import 'lock_screen.dart';
 import 'terminal_screen.dart';
 
@@ -58,6 +63,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 trailing: Text('${st.fontSize.round()}', style: TextStyle(color: p.muted)),
               ),
+              _choice<String>(context, s['terminalFont'], terminalFont(st.font), terminalFonts, (v) => st.font = v),
               _choice<String>(
                   context,
                   s['cursorShape'],
@@ -77,11 +83,40 @@ class SettingsScreen extends StatelessWidget {
                   (v) => st.scrollback = v,
                   note: s['forNewSessions']),
               ListTile(
-                title: Text(s['customizeKeys']),
-                subtitle: Text(s.f('nKeys', {'n': st.keys.length}), style: TextStyle(color: p.muted)),
+                key: const ValueKey('customize-keyboard'),
+                title: Text(s['customizeKeyboard']),
+                subtitle: Text(s.f('nGroups', {'n': s.num(st.keyGroups.length)}), style: TextStyle(color: p.muted)),
                 trailing: Icon(Icons.chevron_right, color: p.muted),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeysEditor())),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeyboardScreen())),
               ),
+              if (!isDesktop) ...[
+                SwitchListTile(
+                  key: const ValueKey('show-kbd-button'),
+                  title: Text(s['showKeyboardButton']),
+                  value: st.showKeyboardButton,
+                  onChanged: (v) {
+                    st.showKeyboardButton = v;
+                    _save();
+                  },
+                ),
+                SwitchListTile(
+                  key: const ValueKey('double-tap-tab'),
+                  title: Text(s['doubleTapTab']),
+                  subtitle: Text(s['gesturesHint'], style: TextStyle(color: p.muted)),
+                  value: st.doubleTapTab,
+                  onChanged: (v) {
+                    st.doubleTapTab = v;
+                    _save();
+                  },
+                ),
+              ],
+              if (defaultTargetPlatform == TargetPlatform.android) ...[
+                _choice<String>(context, s['volumeUp'], st.volumeUp, {for (final k in volumeChoices) k: volumeLabel(k, s)},
+                    (v) => st.volumeUp = v,
+                    note: s['volumeKeysHint']),
+                _choice<String>(context, s['volumeDown'], st.volumeDown,
+                    {for (final k in volumeChoices) k: volumeLabel(k, s)}, (v) => st.volumeDown = v),
+              ],
               if (isDesktop)
                 SwitchListTile(
                   key: const ValueKey('copy-on-select'),
@@ -138,6 +173,24 @@ class SettingsScreen extends StatelessWidget {
                   },
                   (v) => st.keepAlive = v,
                   note: s['keepAliveNote']),
+              SwitchListTile(
+                key: const ValueKey('auto-reconnect'),
+                title: Text(s['autoReconnect']),
+                subtitle: Text(s['autoReconnectHint'], style: TextStyle(color: p.muted)),
+                value: st.autoReconnect,
+                onChanged: (v) {
+                  st.autoReconnect = v;
+                  _save();
+                },
+              ),
+              ListTile(
+                key: const ValueKey('open-keychain'),
+                leading: const Icon(Icons.vpn_key_outlined),
+                title: Text(s['keychain']),
+                subtitle: Text(s.f('nKeysSaved', {'n': s.num(Store.i.keychain.length)}), style: TextStyle(color: p.muted)),
+                trailing: Icon(Icons.chevron_right, color: p.muted),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeychainScreen())),
+              ),
               ListTile(
                 title: Text(s['clearKnownHosts']),
                 subtitle: Text(s.f('nServers', {'n': Store.i.knownHosts.length}), style: TextStyle(color: p.muted)),
@@ -332,7 +385,7 @@ class SettingsScreen extends StatelessWidget {
       'underline' => Container(width: size * 0.6, height: 2, margin: EdgeInsets.only(top: size), color: t.cursor),
       _ => Container(width: size * 0.6, height: size * 1.2, color: t.cursor),
     };
-    TextStyle ts(Color c) => TextStyle(fontFamily: 'JetBrainsMono', fontSize: size, color: c, height: 1.2);
+    TextStyle ts(Color c) => TextStyle(fontFamily: terminalFont(st.font), fontSize: size, color: c, height: 1.2);
     return Container(
       key: const ValueKey('term-preview'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -398,80 +451,6 @@ class SettingsScreen extends StatelessWidget {
           set(r);
           _save();
         }
-      },
-    );
-  }
-}
-
-class KeysEditor extends StatelessWidget {
-  const KeysEditor({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Store.i,
-      builder: (context, _) {
-        final st = Store.i.settings;
-        final s = S.of(context);
-        final p = context.pal;
-        return Scaffold(
-          appBar: AppBar(title: Text(s['keyBar']), actions: [
-            TextButton(
-              onPressed: () {
-                st.keys = List.of(AppSettings.defaultKeys);
-                Store.i.saveSettings();
-              },
-              child: Text(s['defaults']),
-            ),
-          ]),
-          body: ListView(padding: const EdgeInsets.all(16), children: [
-            Text(s['activeKeys'], style: TextStyle(color: p.muted)),
-            const SizedBox(height: 10),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                onReorderItem: (a, b) {
-                  final k = st.keys.removeAt(a);
-                  st.keys.insert(b, k);
-                  Store.i.saveSettings();
-                },
-                children: [
-                  for (final k in st.keys)
-                    ListTile(
-                      key: ValueKey(k),
-                      tileColor: p.surface,
-                      title: Text(k, style: const TextStyle(fontFamily: 'JetBrainsMono')),
-                      trailing: IconButton(
-                        icon: Icon(Icons.remove_circle_outline, color: p.red),
-                        onPressed: () {
-                          st.keys.remove(k);
-                          Store.i.saveSettings();
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(s['addKey'], style: TextStyle(color: p.muted)),
-            const SizedBox(height: 10),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final k in allBarKeys.where((k) => !st.keys.contains(k)))
-                  ActionChip(
-                    label: Text(k, style: const TextStyle(fontFamily: 'JetBrainsMono')),
-                    onPressed: () {
-                      st.keys.add(k);
-                      Store.i.saveSettings();
-                    },
-                  ),
-              ]),
-            ),
-          ]),
-        );
       },
     );
   }

@@ -12,6 +12,7 @@ import '../themes.dart';
 import 'broadcast_screen.dart';
 import 'common.dart';
 import 'gh_command_screen.dart';
+import 'key_panel.dart' show fillSnippetVars;
 
 class SnippetsScreen extends StatefulWidget {
   const SnippetsScreen({super.key});
@@ -85,24 +86,28 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
     final items = Store.i.snippets
         .where((x) => q.isEmpty || x.name.toLowerCase().contains(q) || x.cmd.toLowerCase().contains(q))
         .toList();
+    // folders (packages) in name order, commands without a folder first
+    final folders = <String>{for (final x in items) x.folder}.toList()
+      ..sort((a, b) => a.isEmpty ? -1 : (b.isEmpty ? 1 : a.toLowerCase().compareTo(b.toLowerCase())));
     return [
       if (items.isEmpty)
         _nothing(s, p)
       else
-        Section(children: [
-          for (final sn in items)
-            ListTile(
-              leading: _bolt(p),
-              title: Text(sn.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Ltr(sn.cmd, style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12, color: p.muted)),
+        for (final f in folders)
+          Section(key: ValueKey('folder-$f'), title: f.isEmpty ? null : f, children: [
+            for (final sn in items.where((x) => x.folder == f))
+              ListTile(
+                leading: _bolt(p),
+                title: Text(sn.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Ltr(sn.cmd, style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12, color: p.muted)),
+                ),
+                trailing: Icon(Icons.play_arrow_rounded, color: p.green),
+                onTap: () => _run(sn.cmd),
+                onLongPress: () => edit(context, sn),
               ),
-              trailing: Icon(Icons.play_arrow_rounded, color: p.green),
-              onTap: () => _run(sn.cmd),
-              onLongPress: () => edit(context, sn),
-            ),
-        ]),
+          ]),
       Padding(
         padding: const EdgeInsets.all(12),
         child: Text(s['holdToEdit'], textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 12)),
@@ -163,9 +168,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
   Widget _libraryStatus(S s, Palette p) {
     final sync = LibrarySync.i;
     final at = sync.lastUpdated;
-    final text = at == null
-        ? s['libBuiltin']
-        : s.f('libUpdatedAt', {'date': s.date(at.toLocal())});
+    final text = at == null ? s['libBuiltin'] : s.f('libUpdatedAt', {'date': s.date(at.toLocal())});
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 0, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,7 +258,9 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
               title: Row(children: [
                 Flexible(
                   child: Text(c.name,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 if (c.changed) ...[
                   const SizedBox(width: 6),
@@ -264,7 +269,8 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                     decoration:
                         BoxDecoration(color: p.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(6)),
-                    child: Text(s['ghChanged'], style: TextStyle(color: p.amber, fontSize: 11, fontWeight: FontWeight.w700)),
+                    child: Text(s['ghChanged'],
+                        style: TextStyle(color: p.amber, fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ]),
@@ -272,8 +278,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                 if (c.description.isNotEmpty || c.fromRepo)
                   Text(c.description.isNotEmpty ? c.description : s.f('ghFromRepo', {'repo': c.repo}),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12.5)),
-                if (c.missing)
-                  Text(s['ghMissing'], style: TextStyle(color: p.red, fontSize: 12)),
+                if (c.missing) Text(s['ghMissing'], style: TextStyle(color: p.red, fontSize: 12)),
                 const SizedBox(height: 2),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -407,8 +412,10 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
       final ok = await confirm(context, s['confirmRunTitle'], s.f('confirmRunBody', {'server': name}), ok: s['run']);
       if (!ok || !mounted) return;
     }
+    final filled = await fillSnippetVars(context, cmd);
+    if (filled == null || !mounted) return;
     openSession(context, target);
-    target.run(cmd);
+    target.run(filled);
   }
 
   static Future<void> edit(BuildContext context, Snippet? sn) async {
@@ -416,6 +423,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
     final p = context.pal;
     final name = TextEditingController(text: sn?.name ?? '');
     final cmd = TextEditingController(text: sn?.cmd ?? '');
+    final folder = TextEditingController(text: sn?.folder ?? '');
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -428,6 +436,11 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
           TextField(controller: name, decoration: InputDecoration(labelText: s['name'], hintText: s['nameHint'])),
           const SizedBox(height: 12),
           TextField(
+              key: const ValueKey('snip-folder-field'),
+              controller: folder,
+              decoration: InputDecoration(labelText: s['snippetFolder'])),
+          const SizedBox(height: 12),
+          TextField(
             controller: cmd,
             textDirection: TextDirection.ltr,
             minLines: 2,
@@ -435,13 +448,18 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
             autocorrect: false,
             enableSuggestions: false,
             style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13.5),
-            decoration: InputDecoration(labelText: s['command'], hintText: 'systemctl restart xray'),
+            decoration: InputDecoration(
+                labelText: s['command'],
+                hintText: 'systemctl restart xray',
+                helperText: s['snippetVarsHint'],
+                helperMaxLines: 3),
           ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () async {
               if (name.text.trim().isEmpty || cmd.text.trim().isEmpty) return;
-              await Store.i.upsertSnippet(Snippet(id: sn?.id ?? newId(), name: name.text.trim(), cmd: cmd.text.trim()));
+              await Store.i.upsertSnippet(Snippet(
+                  id: sn?.id ?? newId(), name: name.text.trim(), cmd: cmd.text.trim(), folder: folder.text.trim()));
               if (c.mounted) Navigator.pop(c);
             },
             child: Text(s['save']),

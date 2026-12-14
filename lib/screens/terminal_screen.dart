@@ -2,14 +2,18 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:xterm/xterm.dart';
 
+import '../background.dart';
+import '../keybar.dart';
 import '../keys.dart';
 import '../l10n.dart';
+import '../links.dart';
 import '../models.dart';
 import '../privacy.dart';
 import '../session.dart';
@@ -20,67 +24,10 @@ import 'common.dart';
 import 'files_screen.dart';
 import 'connect_error.dart';
 import 'host_edit_screen.dart' show ForwardRuleDialog, HostEditScreen;
+import 'key_panel.dart';
 import 'quick_connect.dart';
 import 'tools_screen.dart';
 import '../suggest.dart';
-
-const Map<String, TerminalKey> _specialKeys = {
-  'esc': TerminalKey.escape,
-  'tab': TerminalKey.tab,
-  '←': TerminalKey.arrowLeft,
-  '↑': TerminalKey.arrowUp,
-  '↓': TerminalKey.arrowDown,
-  '→': TerminalKey.arrowRight,
-  'home': TerminalKey.home,
-  'end': TerminalKey.end,
-  'pgup': TerminalKey.pageUp,
-  'pgdn': TerminalKey.pageDown,
-  'del': TerminalKey.delete,
-};
-const Map<String, String> _ctrlKeys = {'^C': '\x03', '^D': '\x04', '^Z': '\x1a', '^L': '\x0c', '^R': '\x12'};
-
-/// Every key that can be placed on the key bar.
-const allBarKeys = [
-  'esc',
-  'tab',
-  'ctrl',
-  'alt',
-  '←',
-  '↑',
-  '↓',
-  '→',
-  'home',
-  'end',
-  'pgup',
-  'pgdn',
-  'del',
-  '|',
-  '/',
-  '-',
-  '~',
-  ':',
-  ';',
-  '\$',
-  '&',
-  '*',
-  '>',
-  '<',
-  '{',
-  '}',
-  '[',
-  ']',
-  '"',
-  "'",
-  '`',
-  '\\',
-  '=',
-  '^C',
-  '^D',
-  '^Z',
-  '^L',
-  '^R',
-  'paste',
-];
 
 /// Windows / Linux / macOS (hardware keyboard, wide windows).
 bool get isDesktop => const {TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS}
@@ -112,6 +59,11 @@ Future<void> terminalRightClick(Offset at, Future<void> Function() paste, void F
   }
 }
 
+/// Opens a link from the terminal in the browser (replaceable in tests).
+Future<void> Function(String url) openLink = (u) async {
+  await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+};
+
 /// Width from which the terminal can show two sessions side by side.
 const splitMinWidth = 900.0;
 
@@ -136,11 +88,21 @@ class _TerminalScreenState extends State<TerminalScreen> {
   final controller = TerminalController();
   final focus = FocusNode();
   final scroll = ScrollController();
-  late double fontSize = Store.i.settings.fontSize;
+  late double fontSize = _baseFont;
 
-  /// The Settings value [fontSize] last followed; a change made in Settings
-  /// (while this terminal is open) applies at once, pinch-zoom still works.
-  late double _settingsFont = Store.i.settings.fontSize;
+  /// The font size this server uses: its own (Themes tab) or the Settings one.
+  double get _baseFont => s.host.termFontSize ?? Store.i.settings.fontSize;
+
+  /// The base size [fontSize] last followed; a change made in Settings or the
+  /// Themes tab (while this terminal is open) applies at once, pinch-zoom
+  /// still works.
+  late double _settingsFont = _baseFont;
+
+  // key bar / full key panel
+  bool panel = false;
+  int panelTab = 0;
+
+  void Function(String)? _vol;
 
   // search in output
   bool searching = false;
@@ -165,6 +127,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
     if (Store.i.settings.wakelock) WakelockPlus.enable();
     s.addListener(_offerSave);
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerSave());
+    s.onClipboard = _serverCopied;
+    final st = Store.i.settings;
+    _vol = (k) {
+      final id = k == 'up' ? Store.i.settings.volumeUp : Store.i.settings.volumeDown;
+      if (id != 'off' && mounted) _key(id);
+    };
+    Background.i.onVolume = _vol;
+    Background.i.setVolumeKeys(st.volumeUp != 'off' || st.volumeDown != 'off');
+  }
+
+  /// OSC 52: the server (tmux / vim) put text on this device's clipboard.
+  void _serverCopied(String text) {
+    if (mounted) toast(context, S.of(context)['clipboardFromServer']);
   }
 
   /// Quick connect: once logged in, ask (without blocking) whether to keep the server.
@@ -177,6 +152,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void dispose() {
     _holdTimer?.cancel();
     s.removeListener(_offerSave);
+    if (s.onClipboard == _serverCopied) s.onClipboard = null;
+    // a terminal opened in this one's place (session switch) keeps its own
+    if (identical(Background.i.onVolume, _vol)) {
+      Background.i.onVolume = null;
+      Background.i.setVolumeKeys(false);
+    }
     WakelockPlus.disable();
     _clearMarks();
     controller.dispose();
@@ -192,25 +173,55 @@ class _TerminalScreenState extends State<TerminalScreen> {
     setState(() => fontSize = f);
     if (save) {
       _settingsFont = f;
-      Store.i.settings.fontSize = f;
-      Store.i.saveSettings();
+      final h = s.host;
+      if (h.termFontSize != null) {
+        // this server has its own size (Themes tab): zoom changes that one
+        h.termFontSize = f;
+        if (Store.i.hosts.any((x) => x.id == h.id)) Store.i.updateHost(h);
+      } else {
+        Store.i.settings.fontSize = f;
+        Store.i.saveSettings();
+      }
     }
   }
 
-  // long press -> Copy / Paste menu (mobile)
+  // Touch gestures on the terminal:
+  //  - long press + release: Copy / Paste menu
+  //  - long press + drag: arrow keys (one per [arrowStep] px)
+  //  - double tap: Tab (Settings > Terminal, on by default)
   Timer? _holdTimer;
   Offset? _holdAt;
   bool _held = false;
+  bool _dragArrows = false;
+  Offset _arrowAcc = Offset.zero;
+  Offset? _lastMove;
+  DateTime? _downTime;
+  Offset? _downPos;
+  DateTime? _lastTap;
+  Offset? _lastTapPos;
+
+  /// Pixels of drag per arrow key (long press + drag).
+  static const arrowStep = 16.0;
 
   void _onDown(PointerDownEvent e) {
     _pointers[e.pointer] = e.position;
     _holdTimer?.cancel();
     _held = false;
+    _dragArrows = false;
     if (_pointers.length == 1 && e.kind == PointerDeviceKind.touch) {
       _holdAt = e.position;
+      _lastMove = e.position;
+      _arrowAcc = Offset.zero;
+      _downTime = DateTime.now();
+      _downPos = e.position;
       _holdTimer = Timer(const Duration(milliseconds: 450), () => _held = true);
+    } else if (_pointers.length == 1 && e.kind == PointerDeviceKind.mouse && e.buttons == kPrimaryMouseButton) {
+      _holdAt = null;
+      _downTime = DateTime.now();
+      _downPos = e.position;
     } else {
       _holdAt = null;
+      _downTime = null;
     }
     if (_pointers.length == 2) {
       _pinchStartDist = _dist();
@@ -226,6 +237,22 @@ class _TerminalScreenState extends State<TerminalScreen> {
       _holdTimer?.cancel();
       _holdAt = null;
     }
+    if (_held && h != null && _pointers.length == 1) {
+      _arrowAcc += e.position - (_lastMove ?? e.position);
+      final arrows = arrowsFor(_arrowAcc, arrowStep);
+      if (arrows.keys.isNotEmpty) {
+        if (!_dragArrows) {
+          _dragArrows = true;
+          controller.clearSelection();
+        }
+        for (final k in arrows.keys) {
+          s.key(specialKeys[k]!);
+        }
+        _arrowAcc = arrows.rest;
+        HapticFeedback.selectionClick();
+      }
+    }
+    _lastMove = e.position;
     final d0 = _pinchStartDist;
     if (_pointers.length == 2 && d0 != null && d0 > 0) {
       final f = (_pinchStartFont * _dist() / d0).roundToDouble();
@@ -237,15 +264,69 @@ class _TerminalScreenState extends State<TerminalScreen> {
     if (e is PointerUpEvent) copyOnMouseUp(e, controller, s.terminal);
     _pointers.remove(e.pointer);
     _holdTimer?.cancel();
-    if (_held && _holdAt != null && e is PointerUpEvent && _pointers.isEmpty) {
+    if (_dragArrows) {
+      controller.clearSelection();
+    } else if (_held && _holdAt != null && e is PointerUpEvent && _pointers.isEmpty) {
       _showEditMenu(e.position);
+    } else if (e is PointerUpEvent && _pointers.isEmpty && _downTime != null && _downPos != null) {
+      if (e.kind == PointerDeviceKind.mouse) {
+        _clicked(e.position);
+      } else {
+        _tapped(e.position);
+      }
     }
     _held = false;
+    _dragArrows = false;
     _holdAt = null;
+    _downTime = null;
     if (_pinchStartDist != null && _pointers.length < 2) {
       _pinchStartDist = null;
       _setFont(fontSize);
     }
+  }
+
+  /// The URL under [global] in the terminal, or null.
+  String? _linkAt(Offset global) {
+    final tv = _tvKey.currentState;
+    if (tv == null) return null;
+    final r = tv.renderTerminal;
+    if (!r.hasSize) return null;
+    final c = r.getCellOffset(r.globalToLocal(global));
+    return linkAtCell(s.terminal.buffer, c.x, c.y);
+  }
+
+  /// Mouse click: Ctrl+click on a link opens it.
+  void _clicked(Offset at) {
+    if ((at - _downPos!).distance > 4 || !HardwareKeyboard.instance.isControlPressed) return;
+    final url = _linkAt(at);
+    if (url != null) openLink(url);
+  }
+
+  /// A short touch tap (a link offers Open / Copy); the second one close in
+  /// time and place is a double tap.
+  void _tapped(Offset at) {
+    final quick = DateTime.now().difference(_downTime!) < const Duration(milliseconds: 300);
+    if (!quick || (at - _downPos!).distance > 12) return;
+    final url = _linkAt(at);
+    if (url != null) {
+      _lastTap = null;
+      _linkMenu(at, url);
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastTap, lastPos = _lastTapPos;
+    if (last != null && lastPos != null && now.difference(last) < const Duration(milliseconds: 350) &&
+        (at - lastPos).distance < 40) {
+      _lastTap = null;
+      if (Store.i.settings.doubleTapTab && s.status == SessStatus.connected) {
+        controller.clearSelection(); // the terminal selected a word on the double tap
+        s.key(TerminalKey.tab);
+        HapticFeedback.selectionClick();
+      }
+      return;
+    }
+    _lastTap = now;
+    _lastTapPos = at;
   }
 
   double _dist() {
@@ -253,20 +334,172 @@ class _TerminalScreenState extends State<TerminalScreen> {
     return (p[0] - p[1]).distance;
   }
 
-  Future<void> _barKey(String k) async {
+  /// A key from the bar, the key panel or a volume key.
+  Future<void> _key(String k) async {
     HapticFeedback.selectionClick();
-    if (k == 'ctrl') return s.toggleCtrl();
-    if (k == 'alt') return s.toggleAlt();
     if (k == 'paste') return _paste();
-    final sp = _specialKeys[k];
-    if (sp != null) {
-      s.key(sp);
-    } else if (_ctrlKeys.containsKey(k)) {
-      s.text(_ctrlKeys[k]!);
-    } else {
-      s.text(k);
+    if (k == 'kbd') return _toggleKeyboard();
+    sendKey(s, k);
+    if (!panel && k != 'ctrl' && k != 'alt') focus.requestFocus();
+  }
+
+  /// The bar's icon keys.
+  Future<void> _action(String id) async {
+    switch (id) {
+      case 'snip':
+        setState(() {
+          panel = true;
+          panelTab = 1;
+        });
+        _hideKeyboard();
+      case 'pw':
+        final pw = await s.savedPassword();
+        if (!mounted) return;
+        if (pw.isEmpty) {
+          toast(context, S.of(context)['noSavedPassword']);
+        } else {
+          s.sendRaw(pw);
+        }
+      case 'clip':
+        await uploadToTmp(context, s);
+      case 'kbd':
+        await _toggleKeyboard();
+      case 'panel':
+        if (panel) {
+          setState(() => panel = false);
+          focus.requestFocus();
+          SystemChannels.textInput.invokeMethod('TextInput.show');
+        } else {
+          setState(() {
+            panel = true;
+            panelTab = 0;
+          });
+          _hideKeyboard();
+        }
     }
-    focus.requestFocus();
+  }
+
+  void _hideKeyboard() => SystemChannels.textInput.invokeMethod('TextInput.hide');
+
+  Future<void> _toggleKeyboard() async {
+    final open = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (open) {
+      _hideKeyboard();
+    } else {
+      if (panel) setState(() => panel = false);
+      focus.requestFocus();
+      await SystemChannels.textInput.invokeMethod('TextInput.show');
+    }
+  }
+
+  // ---- sessions (chip bar / desktop tabs)
+  void _switchTo(TermSession o) {
+    if (identical(o, s)) return;
+    Navigator.of(context).pushReplacement(PageRouteBuilder(
+      pageBuilder: (_, __, ___) => TerminalScreen(session: o),
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+    ));
+  }
+
+  /// Next (+1) or previous (-1) open session.
+  void _cycle(int d) {
+    final list = Sessions.i.list;
+    if (list.length < 2) return;
+    final i = list.indexOf(s);
+    _switchTo(list[(i + d) % list.length]);
+  }
+
+  void _closeSession(TermSession x) {
+    if (!identical(x, s)) {
+      Sessions.i.close(x);
+      return;
+    }
+    final list = Sessions.i.list;
+    final i = list.indexOf(s);
+    final next = list.length < 2 ? null : list[i + 1 < list.length ? i + 1 : i - 1];
+    Sessions.i.close(s);
+    if (next != null) {
+      _switchTo(next);
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// "+" / Ctrl+Shift+T: pick a saved server and open it in a new session.
+  Future<void> _newSession() async {
+    final l = S.of(context);
+    final hosts = Store.i.hosts;
+    if (hosts.isEmpty) {
+      toast(context, l['noHosts']);
+      return;
+    }
+    final h = await showDialog<Host>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(l['newSession']),
+        children: [
+          for (final h in hosts)
+            SimpleDialogOption(
+              key: ValueKey('new-session-${h.id}'),
+              onPressed: () => Navigator.pop(c, h),
+              child: Row(children: [
+                Icon(Icons.terminal, color: c.pal.accent, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text(hostTitle(h))),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (h == null || !mounted) return;
+    final o = Sessions.i.open(h)..passwordPrompt = passwordPrompt;
+    o.connect(hostKeyPrompt);
+    _switchTo(o);
+  }
+
+  /// Desktop shortcuts: Ctrl+Tab / Ctrl+Shift+Tab switch sessions,
+  /// Ctrl+Shift+T opens one, Ctrl+Shift+W closes this one. (Plain Ctrl+W
+  /// and Ctrl+T stay with the shell: delete word / swap characters.)
+  KeyEventResult _onKeyEvent(FocusNode _, KeyEvent e) {
+    if (!isDesktop || e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = HardwareKeyboard.instance;
+    if (!k.isControlPressed || k.isAltPressed) return KeyEventResult.ignored;
+    final key = e.logicalKey;
+    if (key == LogicalKeyboardKey.tab) {
+      if (e is KeyDownEvent) _cycle(k.isShiftPressed ? -1 : 1);
+      return KeyEventResult.handled;
+    }
+    if (k.isShiftPressed && key == LogicalKeyboardKey.keyT) {
+      if (e is KeyDownEvent) _newSession();
+      return KeyEventResult.handled;
+    }
+    if (k.isShiftPressed && key == LogicalKeyboardKey.keyW) {
+      if (e is KeyDownEvent) _closeSession(s);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  // ---- links: tap (touch) or Ctrl+click (mouse) on a URL
+  Future<void> _linkMenu(Offset at, String url) async {
+    final l = S.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final v = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+      items: [
+        PopupMenuItem(
+            enabled: false, child: Text(url, maxLines: 2, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr)),
+        PopupMenuItem(key: const ValueKey('link-open'), value: 'open', child: Text(l['openLink'])),
+        PopupMenuItem(key: const ValueKey('link-copy'), value: 'copy', child: Text(l['copyLink'])),
+      ],
+    );
+    if (v == 'open') openLink(url);
+    if (v == 'copy') {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (mounted) toast(context, l['copied']);
+    }
   }
 
   Future<void> _showEditMenu(Offset at) async {
@@ -341,15 +574,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 trailing: IconButton(
                   tooltip: l['typeOnly'],
                   icon: Icon(Icons.edit_note, color: p.muted),
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.pop(c);
-                    s.run(sn.cmd, enter: false);
+                    final cmd = await fillSnippetVars(context, sn.cmd);
+                    if (cmd == null) return;
+                    s.run(cmd, enter: false);
                     focus.requestFocus();
                   },
                 ),
-                onTap: () {
+                onTap: () async {
                   Navigator.pop(c);
-                  s.run(sn.cmd);
+                  final cmd = await fillSnippetVars(context, sn.cmd);
+                  if (cmd == null) return;
+                  s.run(cmd);
                   focus.requestFocus();
                 },
               ),
@@ -468,15 +705,18 @@ class _TerminalScreenState extends State<TerminalScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([s, Store.i]),
+      listenable: Listenable.merge([s, Store.i, Sessions.i]),
       builder: (context, _) {
         final st = Store.i.settings;
-        if (st.fontSize != _settingsFont) {
-          _settingsFont = st.fontSize;
-          fontSize = st.fontSize;
+        final base = _baseFont;
+        if (base != _settingsFont) {
+          _settingsFont = base;
+          fontSize = base;
         }
         final l = S.of(context);
-        final theme = terminalThemeFor(st.theme, Theme.of(context).brightness);
+        // this server's own look (key panel > Themes) wins over Settings
+        final theme = terminalThemeFor(s.host.termTheme ?? st.theme, Theme.of(context).brightness);
+        final family = terminalFont(s.host.termFont ?? st.font);
         final light = theme.background.computeLuminance() > 0.5;
         final barBg = light ? const Color(0xFFF0F2F6) : Color.lerp(theme.background, Colors.white, 0.06)!;
         final keyBg = light ? Colors.white : Color.lerp(theme.background, Colors.white, 0.13)!;
@@ -516,6 +756,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   onPressed: _toggleSplit,
                 ),
               IconButton(tooltip: l['navSnippets'], icon: const Icon(Icons.bolt), onPressed: _snippets),
+              IconButton(
+                key: const ValueKey('broadcast-toggle'),
+                tooltip: l['broadcastTyping'],
+                isSelected: Sessions.i.broadcast,
+                icon: const Icon(Icons.cell_tower_outlined),
+                selectedIcon: Icon(Icons.cell_tower, color: context.pal.amber),
+                onPressed: Sessions.i.list.length < 2
+                    ? null
+                    : () {
+                        Sessions.i.setBroadcast(!Sessions.i.broadcast);
+                        toast(context, l[Sessions.i.broadcast ? 'broadcastOn' : 'broadcastOff']);
+                      },
+              ),
               PopupMenuButton<String>(
                 onSelected: (v) {
                   switch (v) {
@@ -568,6 +821,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
           body: SafeArea(
             top: false,
             child: Column(children: [
+              SessionBar(
+                current: s,
+                onSwitch: _switchTo,
+                onClose: _closeSession,
+                onAdd: _newSession,
+                bg: barBg,
+                fg: fg,
+              ),
               if (searching) _searchBar(barBg, fg),
               Expanded(
                 child: _withSplit(Directionality(
@@ -588,6 +849,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                         // Windows: read keys straight from the keyboard; the IME text
                         // channel can drop typing there.
                         hardwareKeyboardOnly: isDesktop,
+                        onKeyEvent: _onKeyEvent,
                         autofocus: true,
                         theme: theme,
                         deleteDetection: true,
@@ -599,7 +861,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                         cursorType: cursorTypeFor(st.cursor),
                         textStyle: TerminalStyle(
                           fontSize: fontSize,
-                          fontFamily: 'JetBrainsMono',
+                          fontFamily: family,
                           fontFamilyFallback: const ['monospace', 'Vazirmatn', 'Noto Color Emoji'],
                         ),
                       ),
@@ -620,31 +882,25 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   ),
                 ), theme, light),
               ),
-              Container(
-                color: barBg,
-                height: 50,
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-                    children: [
-                      for (final k in st.keys.where(allBarKeys.contains))
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: _KeyCap(
-                            label: k == 'paste' ? null : k,
-                            icon: k == 'paste' ? Icons.content_paste : null,
-                            active: (k == 'ctrl' && s.ctrl) || (k == 'alt' && s.alt),
-                            bg: keyBg,
-                            fg: fg,
-                            onTap: () => _barKey(k),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+              KeyBar(
+                session: s,
+                bg: barBg,
+                keyBg: keyBg,
+                fg: fg,
+                onKey: _key,
+                onAction: _action,
+                panelOpen: panel,
               ),
+              if (panel)
+                KeyPanel(
+                  key: ValueKey('panel-$panelTab'),
+                  session: s,
+                  initialTab: panelTab,
+                  onKey: _key,
+                  bg: barBg,
+                  keyBg: keyBg,
+                  fg: fg,
+                ),
             ]),
           ),
         );
@@ -1027,38 +1283,6 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 }
 
-class _KeyCap extends StatelessWidget {
-  const _KeyCap({this.label, this.icon, required this.active, required this.bg, required this.fg, required this.onTap});
-  final String? label;
-  final IconData? icon;
-  final bool active;
-  final Color bg, fg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: active ? context.pal.accent : bg,
-      borderRadius: BorderRadius.circular(9),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(9),
-        // Keep the soft keyboard open: do not take focus from the terminal.
-        canRequestFocus: false,
-        onTap: onTap,
-        child: Container(
-          constraints: BoxConstraints(minWidth: math.max(42, (label?.length ?? 1) * 9.0 + 20)),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: icon != null
-              ? Icon(icon, size: 18, color: active ? Colors.white : fg)
-              : Text(label!,
-                  style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 14, color: active ? Colors.white : fg)),
-        ),
-      ),
-    );
-  }
-}
-
 /// Second terminal shown next to the main one on wide screens.
 class SplitPane extends StatefulWidget {
   const SplitPane({super.key, required this.session, required this.theme, required this.fontSize, required this.onClose});
@@ -1155,7 +1379,7 @@ class _SplitPaneState extends State<SplitPane> {
             cursorType: cursorTypeFor(st.cursor),
             textStyle: TerminalStyle(
               fontSize: widget.fontSize,
-              fontFamily: 'JetBrainsMono',
+              fontFamily: terminalFont(s.host.termFont ?? st.font),
               fontFamilyFallback: const ['monospace', 'Vazirmatn', 'Noto Color Emoji'],
             ),
            ),

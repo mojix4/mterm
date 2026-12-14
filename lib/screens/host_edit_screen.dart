@@ -32,6 +32,7 @@ class _HostEditScreenState extends State<HostEditScreen> {
   final group = TextEditingController();
   final tags = TextEditingController();
   final startup = TextEditingController();
+  final env = TextEditingController();
   final proxyHost = TextEditingController();
   final proxyPort = TextEditingController(text: '1080');
   final proxyUser = TextEditingController();
@@ -39,6 +40,9 @@ class _HostEditScreenState extends State<HostEditScreen> {
   String? jumpHostId;
   List<ForwardRule> forwards = [];
   String auth = 'password';
+
+  /// Keychain key used instead of this server's own key (null = own key).
+  String? keyId;
   int color = 0;
   bool showPw = false;
   bool saving = false;
@@ -71,10 +75,12 @@ class _HostEditScreenState extends State<HostEditScreen> {
       port.text = '${h.port}';
       user.text = h.user;
       auth = h.auth;
+      keyId = Store.i.keychainEntry(h.keyId)?.id;
       color = h.color;
       group.text = h.group;
       tags.text = h.tags.join(', ');
       startup.text = h.startupCmd;
+      env.text = formatEnv(h.env);
       proxyHost.text = h.proxyHost;
       proxyPort.text = '${h.proxyPort}';
       proxyUser.text = h.proxyUser;
@@ -116,6 +122,11 @@ class _HostEditScreenState extends State<HostEditScreen> {
       proxyHost: proxyHost.text.trim(),
       proxyPort: int.tryParse(proxyPort.text.trim()) ?? 1080,
       proxyUser: proxyHost.text.trim().isEmpty ? '' : proxyUser.text.trim(),
+      termTheme: isNew ? null : widget.host!.termTheme,
+      termFontSize: isNew ? null : widget.host!.termFontSize,
+      termFont: isNew ? null : widget.host!.termFont,
+      env: parseEnv(env.text),
+      keyId: auth == 'key' ? keyId : null,
     );
     await Store.i.upsertHost(
         h,
@@ -320,6 +331,22 @@ class _HostEditScreenState extends State<HostEditScreen> {
                   )),
             )
           else ...[
+            if (Store.i.keychain.isNotEmpty) ...[
+              DropdownButtonFormField<String?>(
+                key: const ValueKey('keychain-field'),
+                initialValue: keyId,
+                isExpanded: true,
+                decoration: _dec(s['keychainKey']),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(s['ownKey'])),
+                  for (final k in Store.i.keychain) DropdownMenuItem(value: k.id, child: Text(k.name)),
+                ],
+                onChanged: (v) => setState(() => keyId = v),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+          if (auth == 'key' && keyId == null) ...[
             TextFormField(
               controller: key,
               textDirection: ltr,
@@ -330,7 +357,7 @@ class _HostEditScreenState extends State<HostEditScreen> {
               style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 11.5),
               decoration: _dec(s['privateKey'], hint: '-----BEGIN OPENSSH PRIVATE KEY-----'),
               validator: (v) =>
-                  auth == 'key' && !(v ?? '').contains('PRIVATE KEY') ? s['invalidKey'] : null,
+                  auth == 'key' && keyId == null && !(v ?? '').contains('PRIVATE KEY') ? s['invalidKey'] : null,
               onChanged: (_) => setState(() {}),
             ),
             _keyInfo(s, p),
@@ -393,6 +420,21 @@ class _HostEditScreenState extends State<HostEditScreen> {
             enableSuggestions: false,
             style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13),
             decoration: _dec(s['startupCmd'], hint: s['startupHint']),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const ValueKey('env-field'),
+            controller: env,
+            textDirection: TextDirection.ltr,
+            autocorrect: false,
+            minLines: 1,
+            maxLines: 4,
+            style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13),
+            decoration: _dec(s['envVars'], hint: 'LANG=en_US.UTF-8'),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4, top: 4),
+            child: Text(s['envVarsHint'], style: TextStyle(color: context.pal.muted, fontSize: 12)),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
@@ -603,12 +645,13 @@ class _ForwardRuleDialogState extends State<ForwardRuleDialog> {
             segments: [
               ButtonSegment(value: 'local', label: Text(s['fwdLocal'])),
               ButtonSegment(value: 'dynamic', label: Text(s['fwdDynamic'])),
+              ButtonSegment(value: 'remote', label: Text(s['fwdRemote'])),
             ],
             selected: {type},
             onSelectionChanged: (v) => setState(() => type = v.first),
           ),
           const SizedBox(height: 8),
-          Text(type == 'local' ? s['fwdLocalHint'] : s['fwdDynamicHint'],
+          Text(switch (type) { 'local' => s['fwdLocalHint'], 'remote' => s['fwdRemoteHint'], _ => s['fwdDynamicHint'] },
               style: TextStyle(color: context.pal.muted, fontSize: 12)),
           const SizedBox(height: 12),
           TextFormField(
@@ -620,6 +663,18 @@ class _ForwardRuleDialogState extends State<ForwardRuleDialog> {
             decoration: InputDecoration(labelText: s['localPort']),
             validator: (v) => _port(v, s),
           ),
+          if (type == 'remote') ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const ValueKey('fwd-sport'),
+              controller: rport,
+              textDirection: ltr,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(labelText: s['serverPort']),
+              validator: (v) => _port(v, s),
+            ),
+          ],
           if (type == 'local') ...[
             const SizedBox(height: 12),
             TextFormField(
@@ -661,8 +716,8 @@ class _ForwardRuleDialogState extends State<ForwardRuleDialog> {
                   id: widget.rule?.id,
                   type: type,
                   localPort: int.parse(local.text.trim()),
-                  remoteHost: type == 'local' ? rhost.text.trim() : '',
-                  remotePort: type == 'local' ? int.parse(rport.text.trim()) : 0,
+                  remoteHost: type == 'local' ? rhost.text.trim() : (type == 'remote' ? '127.0.0.1' : ''),
+                  remotePort: type == 'dynamic' ? 0 : int.parse(rport.text.trim()),
                   autoStart: auto,
                 ));
           },
@@ -672,3 +727,19 @@ class _ForwardRuleDialogState extends State<ForwardRuleDialog> {
     );
   }
 }
+
+/// "NAME=value" lines to a map (blank and invalid lines are skipped).
+Map<String, String> parseEnv(String text) {
+  final out = <String, String>{};
+  for (final line in text.split('\n')) {
+    final t = line.trim();
+    final i = t.indexOf('=');
+    if (i <= 0) continue;
+    final k = t.substring(0, i).trim();
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(k)) continue;
+    out[k] = t.substring(i + 1).trim();
+  }
+  return out;
+}
+
+String formatEnv(Map<String, String> env) => env.entries.map((e) => '${e.key}=${e.value}').join('\n');
