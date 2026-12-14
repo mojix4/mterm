@@ -9,6 +9,8 @@ import 'package:mterm/screens/common.dart';
 import 'package:mterm/screens/lock_screen.dart';
 import 'package:mterm/screens/quick_connect.dart';
 import 'package:mterm/session.dart';
+import 'package:mterm/keybar.dart';
+import 'package:mterm/screens/keyboard_screen.dart';
 import 'package:mterm/store.dart';
 import 'package:mterm/themes.dart';
 import 'package:xterm/xterm.dart';
@@ -328,30 +330,30 @@ void main() {
       await tapText(t, '۱۵ ثانیه');
       expect(st.keepAlive, 15);
 
-      // key bar editor
-      await tapText(t, 'شخصی‌سازی نوار کلید');
-      expect(find.text('نوار کلید'), findsOneWidget);
-      final escTile = find.ancestor(of: find.text('esc'), matching: find.byType(ListTile));
-      await t.tap(find.descendant(of: escTile, matching: find.byIcon(Icons.remove_circle_outline)));
+      // keyboard editor: key groups (the first 3 are the bar)
+      await tapText(t, 'شخصی‌سازی کیبورد');
+      expect(find.byType(KeyboardScreen), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('group-del-0')));
       await t.pumpAndSettle();
-      expect(st.keys.contains('esc'), isFalse);
-      await reveal(t, find.widgetWithText(ActionChip, 'pgup'));
-      await t.tap(find.widgetWithText(ActionChip, 'pgup'));
+      expect(st.keyGroups.first, defaultKeyGroups[1]);
+      await t.tap(find.byKey(const ValueKey('kbd-add-group')));
       await t.pumpAndSettle();
-      expect(st.keys.last, 'pgup');
-      // re-adding a removed key
-      await reveal(t, find.widgetWithText(ActionChip, 'esc'));
-      await t.tap(find.widgetWithText(ActionChip, 'esc'));
+      for (final k in ['F5', 'esc']) {
+        await t.ensureVisible(find.byKey(ValueKey('pick-$k')));
+        await t.tap(find.byKey(ValueKey('pick-$k')));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byKey(const ValueKey('group-save')));
       await t.pumpAndSettle();
-      expect(st.keys.last, 'esc');
+      expect(st.keyGroups.last, ['F5', 'esc']);
       await back(t);
       await t.pumpAndSettle();
-      expect(find.text('${st.keys.length} کلید'), findsOneWidget);
+      expect(find.textContaining('گروه کلید'), findsOneWidget);
 
       final want = st.toJson();
       await reloadStore();
       expect(Store.i.settings.toJson(), want);
-      expect(Store.i.settings.keys.take(2).toList(), ['tab', 'ctrl']);
+      expect(Store.i.settings.keyGroups.last, ['F5', 'esc']);
 
       // the terminal picks the settings up
       final h = Host(id: 'x', label: 'x', host: '127.0.0.1', port: 1, user: 'u');
@@ -366,12 +368,9 @@ void main() {
       expect(view.cursorType, TerminalCursorType.verticalBar);
       expect(view.textStyle.fontSize, font);
       expect(wakelockCalls, 0, reason: 'wakelock is off, must not be enabled');
-      // key bar follows settings: starts with tab, ctrl; ends with pgup, esc
-      final bar = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right).last;
-      expect(t.getCenter(find.text('tab')).dx, lessThan(t.getCenter(find.text('ctrl')).dx));
-      await t.scrollUntilVisible(find.text('esc'), 100, scrollable: bar);
-      expect(find.text('pgup'), findsOneWidget);
-      expect(t.getCenter(find.text('pgup')).dx, lessThan(t.getCenter(find.text('esc')).dx));
+      // key bar follows settings: the first groups (first one deleted above)
+      expect(find.byKey(const ValueKey('key-←')), findsOneWidget);
+      expect(find.byKey(const ValueKey('key-S-tab')), findsNothing);
       await back(t);
       await t.pumpAndSettle();
     });
@@ -584,7 +583,7 @@ void main() {
         await tapText(t, 'بافر ترمینال');
         await t.tapAt(const Offset(5, 5));
         await t.pumpAndSettle();
-        await tapText(t, 'شخصی‌سازی نوار کلید');
+        await tapText(t, 'شخصی‌سازی کیبورد');
         await back(t);
         await t.pumpAndSettle();
         await tapText(t, 'قفل برنامه با PIN');
@@ -614,9 +613,15 @@ void main() {
         expect(find.byKey(const ValueKey('conn-retry')), findsOneWidget);
         t.view.resetViewInsets();
         await t.pumpAndSettle();
-        await t.tap(find.byTooltip('دستورها'));
+        await t.tap(find.descendant(of: find.byType(AppBar), matching: find.byTooltip('دستورها')));
         await t.pumpAndSettle();
         await t.tapAt(const Offset(5, 5));
+        await t.pumpAndSettle();
+        // the full key panel fits too (also in landscape)
+        await t.tap(find.byKey(const ValueKey('bar-panel')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('key-panel')), findsOneWidget);
+        await t.tap(find.byKey(const ValueKey('bar-panel')));
         await t.pumpAndSettle();
         // host key dialogs
         final changed = hostKeyPrompt('ssh-ed25519', List.filled(32, 'ab').join(':'), 'old');

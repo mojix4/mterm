@@ -293,7 +293,8 @@ void main() {
     await openTerminal(t, s1);
     await t.tap(find.byKey(const ValueKey('split-toggle')));
     await t.pumpAndSettle();
-    await t.tap(find.text('two').first);
+    // the dialog's entry (the session chip bar also shows "two")
+    await t.tap(find.descendant(of: find.byType(SimpleDialog), matching: find.text('two')).first);
     await t.pumpAndSettle();
     expect(find.byType(TerminalView), findsNWidgets(2));
     expect(find.byType(SplitPane), findsOneWidget);
