@@ -1,7 +1,7 @@
 name: mterm
 description: MTerm - a fast, minimal SSH terminal for Android.
 publish_to: 'none'
-version: 1.0.19+19
+version: 1.0.20+20
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

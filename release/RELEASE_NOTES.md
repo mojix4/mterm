@@ -1,33 +1,35 @@
 ## فارسی
 
-- ۱۰ تم ترمینال، به‌همراه انتخاب فونت و شکل مکان‌نما در تنظیمات
-- زبانهٔ Docker: ایمیج‌ها، ویرایشگر compose با بررسی و برگشت خودکار، و شل داخل کانتینر
-- Cron و تایمرهای systemd
-- دامنه‌ها و SSL: سایت‌های nginx، certbot و شمارش معکوس انقضای گواهی
-- بررسی امنیت: انقضای SSL و تبادل کلید پساکوانتومی SSH
-- گزارش تاریخچهٔ سرور، با خروجی ‎.md
-- دسته‌بندی دستورات آماده و ۲۲ دستور جدید
-- به‌روزرسانی هفتگی دستورات آماده از GitHub و بخش «دستورات GitHub من»
-- ویرایشگر SFTP: جست‌وجو و جایگزینی، بازگردانی (Undo) و نسخهٔ پشتیبان پیش از ذخیره
-- وارد کردن فایل کلید و فایل ‎~/.ssh/config
-- رفع گیر کردن روی «در حال اتصال»: حالا مرحلهٔ اتصال (TCP، دست‌دهی SSH، ورود، باز کردن ترمینال) زنده نشان داده می‌شود، دکمهٔ لغو دارد و حداکثر بعد از ۱۲ ثانیه (ورود: ۲۰ ثانیه) با پیام روشن متوقف می‌شود
-- پیام خطای اتصال واضح: آدرس اشتباه، پورت بسته/سرویس SSH خاموش، پاسخ ندادن (آی‌پی اشتباه، فایروال یا VPN بدون MTerm)، در دسترس نبودن شبکه؛ با «متوقف شد در»، جزئیات خطا و دکمه‌های «تلاش دوباره» و «ویرایش سرور»
-- اگر خواندن رمز ذخیره‌شده از حافظهٔ امن گوشی گیر کند، برنامه دیگر منتظر نمی‌ماند و رمز را می‌پرسد
-- ویندوز/مک/لینوکس: کپی با انتخاب متن و چسباندن با کلیک راست مثل PuTTY (قابل خاموش کردن در تنظیمات > ترمینال؛ Shift+کلیک راست = منو)
+- نوار کلید جدید بالای کیبورد مثل Termius: دکمهٔ دستورها، درج رمز ذخیره‌شده، جوی‌استیک کلیدهای جهت، و آپلود فایل در ‎/tmp‎ با نوشتن مسیرش
+- پنل کامل کلیدها با زبانه‌های کلیدها، دستورها، تاریخچه و پوسته‌ها؛ کلیدهای Shift+Tab، F1 تا F12، Insert و کلیدهای tmux
+- شخصی‌سازی کیبورد: گروه‌های ۴ کلیدی (۳ گروه اول روی نوار)، جابه‌جایی با کشیدن، حذف، افزودن، بازنشانی، و کلیدهای شخصی (میان‌بر یا متن)؛ همه در پشتیبان
+- حرکت‌ها: دو ضربه = Tab، نگه داشتن و کشیدن = کلیدهای جهت (نگه داشتن و رها کردن همچنان کپی/چسباندن است)
+- اندروید: کلیدهای صدا را می‌توان به یک کلید (مثلاً جهت بالا یا Tab) تبدیل کرد؛ اعلان «N نشست SSH فعال» با دکمهٔ قطع اتصال، تا اتصال‌ها در پس‌زمینه زنده بمانند
+- نوار نشست‌ها با آیکون توزیع لینوکس، + برای نشست جدید و × برای بستن؛ در ویندوز: Ctrl+Tab برای جابه‌جایی، Ctrl+Shift+T نشست جدید، Ctrl+Shift+W بستن
+- پوسته، فونت و اندازهٔ جدا برای هر سرور؛ سه فونت جدید (Fira Code، Source Code Pro، Ubuntu Mono)
+- اتصال دوبارهٔ خودکار وقتی ارتباط قطع شود (نه بعد از exit)
+- تایپ هم‌زمان در همهٔ نشست‌ها
+- کپی از tmux/vim روی سرور مستقیم به کلیپ‌بورد گوشی (OSC 52)
+- لینک‌های داخل ترمینال: لمس = باز کردن/کپی؛ در ویندوز Ctrl+کلیک
+- پوشه برای دستورها و متغیر {{name}} که پیش از اجرا پرسیده می‌شود؛ برگهٔ دستور با لغو/چسباندن/اجرا
+- متغیرهای محیطی برای هر سرور و هدایت پورت معکوس (‎-R‎)
+- جاکلیدی: یک کلید SSH را یک بار ذخیره کنید و برای چند سرور استفاده کنید
+- فایل‌ها (SFTP): تغییر مجوزها (chmod)، آپلود پوشه، دانلود پوشه به‌صورت ‎.tar.gz‎ و رفتن مستقیم به یک مسیر
 
 ## English
 
-- 10 terminal themes, plus font and cursor options in Settings
-- Docker tab: images, compose editor with validate and auto-revert, shell into a container
-- Cron and systemd timers
-- Domains & SSL: nginx sites, certbot, certificate expiry countdown
-- Security check: SSL expiry and post-quantum SSH key exchange
-- Server history report, exportable as .md
-- Ready commands in categories, with 22 new commands
-- Ready commands update weekly from GitHub, plus "My GitHub commands"
-- SFTP editor: find & replace, undo, and a snapshot before each save
-- Import a key file and your ~/.ssh/config
-- Fix: no more endless "Connecting…". The current stage (TCP, SSH handshake, login, opening the terminal) is shown live with a Cancel button, and a connect stops after 12 s (login: 20 s) with a clear message
-- Clear connect errors: wrong address, port closed / SSH not running, no answer (wrong IP, firewall, or a VPN that leaves MTerm out), network unreachable; with "Stopped at", error details, Retry and Edit server
-- If the phone's secure storage stalls while reading the saved password, the app asks for it instead of waiting forever
-- Windows/macOS/Linux: PuTTY-style copy on select and right-click paste (switch in Settings > Terminal; Shift+right-click opens the menu)
+- New Termius-style bar above the keyboard: commands, insert the saved password, arrow-key joystick, and upload a file to /tmp and type its path
+- Full key panel with Keys, Commands, History and Themes tabs; Shift+Tab, F1–F12, Insert and tmux keys
+- Customize keyboard: groups of 4 keys (the first 3 are the bar), drag to reorder, delete, add, reset, and your own keys (shortcuts or text); all in the backup
+- Gestures: double-tap = Tab, hold and drag = arrow keys (hold and release is still Copy / Paste)
+- Android: map the volume keys to a key (e.g. arrow up or Tab); an "N SSH sessions active" notification with Disconnect keeps connections alive in the background
+- Session bar with the Linux distribution's icon, + for a new session and × to close; on Windows: Ctrl+Tab to switch, Ctrl+Shift+T new session, Ctrl+Shift+W close
+- Theme, font and size per server; three new fonts (Fira Code, Source Code Pro, Ubuntu Mono)
+- Automatic reconnect when a connection drops (not after exit)
+- Type in all sessions at once
+- Copy from tmux/vim on the server straight to the phone's clipboard (OSC 52)
+- Links in the terminal: tap to open or copy; Ctrl+click on Windows
+- Folders for commands and {{name}} variables asked before running; command sheet with Cancel / Paste / Run
+- Environment variables per server and remote port forwarding (-R)
+- Keychain: save an SSH key once and use it for many servers
+- Files (SFTP): change permissions (chmod), upload a folder, download a folder as .tar.gz, and go straight to a path
