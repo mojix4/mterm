@@ -1,4 +1,5 @@
-// Port forwarding over an open SSH connection: local (-L) and dynamic SOCKS5 (-D).
+// Port forwarding over an open SSH connection: local (-L), dynamic SOCKS5 (-D)
+// and remote (-R: the server listens, connections come back to this device).
 // Listeners bind to 127.0.0.1 only, so other devices on the network can't use them.
 import 'dart:async';
 import 'dart:io';
@@ -10,12 +11,13 @@ import 'models.dart';
 
 /// A running listener for one [ForwardRule].
 class _Running {
-  _Running({this.server, this.socks});
+  _Running({this.server, this.socks, this.remote});
   final ServerSocket? server;
   final SSHDynamicForward? socks;
+  final SSHRemoteForward? remote;
   final Set<Socket> conns = {};
 
-  int get port => server?.port ?? socks!.port;
+  int get port => server?.port ?? socks?.port ?? remote!.port;
 
   Future<void> close() async {
     for (final c in conns.toList()) {
@@ -23,6 +25,10 @@ class _Running {
     }
     await server?.close();
     await socks?.close();
+    final r = remote;
+    // cancelling sends a message; when the connection is already gone that
+    // fails asynchronously inside dartssh2, which must not crash the app
+    if (r != null) runZonedGuarded(r.close, (_, __) {});
   }
 }
 
@@ -59,6 +65,13 @@ class ForwardManager extends ChangeNotifier {
       _Running run;
       if (r.isDynamic) {
         run = _Running(socks: await client.forwardDynamic(bindHost: '127.0.0.1', bindPort: r.localPort));
+      } else if (r.isRemote) {
+        // the server binds its loopback only (like ssh -R without a bind address)
+        final fwd = await client.forwardRemote(host: '127.0.0.1', port: r.remotePort);
+        if (fwd == null) throw StateError('the server refused remote forwarding of port ${r.remotePort}');
+        final rr = _Running(remote: fwd);
+        run = rr;
+        fwd.connections.listen((ch) => _pipeBack(rr, ch, r.remoteHost, r.localPort), onError: (_) {});
       } else {
         final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, r.localPort);
         run = _Running(server: server);
@@ -92,6 +105,36 @@ class ForwardManager extends ChangeNotifier {
     for (final r in all) {
       await r.close();
     }
+  }
+
+  /// Remote forwarding: joins a channel the server opened to a new TCP
+  /// connection to [host]:[port] on this device.
+  static Future<void> _pipeBack(_Running run, SSHForwardChannel ch, String host, int port) async {
+    Socket sock;
+    try {
+      sock = await Socket.connect(host, port, timeout: const Duration(seconds: 10));
+    } catch (_) {
+      ch.destroy();
+      return;
+    }
+    run.conns.add(sock);
+    var closed = false;
+    void done() {
+      if (closed) return;
+      closed = true;
+      run.conns.remove(sock);
+      sock.destroy();
+      ch.destroy();
+    }
+
+    ch.stream.listen((d) {
+      try {
+        sock.add(d);
+      } catch (_) {
+        done();
+      }
+    }, onDone: done, onError: (_) => done());
+    sock.listen((d) => ch.sink.add(d), onDone: done, onError: (_) => done());
   }
 
   /// Joins a local TCP connection to a new SSH direct-tcpip channel.

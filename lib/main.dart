@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'background.dart';
 import 'l10n.dart';
 import 'library_sync.dart';
 import 'screens/files_screen.dart';
@@ -33,8 +34,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() => Stream.value(const LicenseEntryWithLineBreaks(['ZentraDeck'], zentraDeckLicense)));
+  LicenseRegistry.addLicense(() async* {
+    for (final (pkg, f) in const [
+      ('Fira Code font', 'FiraCode-OFL.txt'),
+      ('Source Code Pro font', 'SourceCodePro-OFL.md'),
+      ('Ubuntu Mono font', 'UbuntuMono-UFL.txt'),
+    ]) {
+      try {
+        yield LicenseEntryWithLineBreaks([pkg], await rootBundle.loadString('assets/fonts/licenses/$f'));
+      } catch (_) {}
+    }
+  });
   await Store.i.init();
   LibrarySync.i.load();
+  Background.i.start();
   runApp(const MTermApp());
 }
 

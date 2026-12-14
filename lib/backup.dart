@@ -73,7 +73,7 @@ Future<Map<String, dynamic>> collectBackup() async {
   final st = Store.i;
   final secrets = <String, dynamic>{};
   for (final h in st.hosts) {
-    final sec = await st.secret(h.id);
+    final sec = await st.secret(h.id, own: true);
     secrets[h.id] = {
       'pw': sec.password,
       'key': sec.privateKey,
@@ -81,6 +81,10 @@ Future<Map<String, dynamic>> collectBackup() async {
       if (sec.proxyPassword.isNotEmpty) 'pxp': sec.proxyPassword,
     };
   }
+  final keychain = [
+    for (final k in st.keychain)
+      {...k.toJson(), 'key': (await st.keychainSecret(k.id)).$1, 'pp': (await st.keychainSecret(k.id)).$2}
+  ];
   return {
     'app': 'mterm',
     'version': 1,
@@ -92,6 +96,7 @@ Future<Map<String, dynamic>> collectBackup() async {
     'knownHosts': st.knownHosts,
     'history': st.history,
     'ghCommands': st.ghCommands.map((c) => c.toJson()).toList(),
+    'keychain': keychain,
   };
 }
 
@@ -138,6 +143,16 @@ Future<RestoreResult> applyBackup(Map<String, dynamic> j, {required bool replace
     for (final h in List.of(st.hosts)) {
       await st.deleteHost(h);
     }
+    for (final k in List.of(st.keychain)) {
+      await st.deleteKeychain(k);
+    }
+  }
+  // Keychain first, so restored servers find their shared keys
+  for (final k in (j['keychain'] as List? ?? []).whereType<Map>()) {
+    final m = k.cast<String, dynamic>();
+    final e = SshKeyEntry.fromJson(m);
+    if (e.id.isEmpty) continue;
+    await st.upsertKeychain(e, privateKey: (m['key'] ?? '') as String, passphrase: (m['pp'] ?? '') as String);
   }
   var n = 0;
   for (final h in hosts) {

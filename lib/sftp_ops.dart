@@ -10,13 +10,59 @@ import 'package:dartssh2/dartssh2.dart';
 const maxEditBytes = 1024 * 1024;
 
 class RemoteEntry {
-  const RemoteEntry(this.name, this.isDir, this.size, this.modified, {this.isLink = false});
+  const RemoteEntry(this.name, this.isDir, this.size, this.modified, {this.isLink = false, this.mode});
   final String name;
   final bool isDir;
   final bool isLink;
   final int size;
   final DateTime? modified;
+
+  /// Permission bits (0o755…), null when the server didn't say.
+  final int? mode;
 }
+
+/// "rwxr-xr-x" for the permission bits of [mode].
+String modeString(int mode) {
+  const c = 'rwxrwxrwx';
+  final b = StringBuffer();
+  for (var i = 0; i < 9; i++) {
+    b.write(mode & (1 << (8 - i)) != 0 ? c[i] : '-');
+  }
+  return b.toString();
+}
+
+/// "755" for [mode] (permission bits only).
+String modeOctal(int mode) => (mode & 0x1ff).toRadixString(8).padLeft(3, '0');
+
+/// Permission bits from "755" / "0644" (3 or 4 octal digits; the leading
+/// one of four may only be 0), or null when invalid.
+int? parseMode(String text) {
+  final t = text.trim();
+  if (!RegExp(r'^0?[0-7]{3}$').hasMatch(t)) return null;
+  return int.parse(t, radix: 8);
+}
+
+/// Where "Go to path" leads from [current]: absolute paths as typed, ~ and
+/// ~/x from [home], anything else relative to [current]; "." / ".." resolved.
+String resolveRemotePath(String input, String current, String home) {
+  var t = input.trim();
+  if (t.isEmpty) return current;
+  if (t == '~') {
+    t = home;
+  } else if (t.startsWith('~/')) {
+    t = joinRemote(home, t.substring(2));
+  } else if (!t.startsWith('/')) {
+    t = joinRemote(current.isEmpty ? '/' : current, t);
+  }
+  return normalizeRemote(t);
+}
+
+/// Server command that writes [name] (a folder inside [parent]) as a
+/// .tar.gz to stdout, for "Download folder".
+String tarFolderCommand(String parent, String name) =>
+    'tar -czf - -C ${_shq(parent)} -- ${_shq(name)}';
+
+String _shq(String s) => "'${s.replaceAll("'", "'\\''")}'";
 
 String joinRemote(String dir, String name) => dir.endsWith('/') ? '$dir$name' : '$dir/$name';
 
@@ -58,7 +104,7 @@ class RemoteFs {
       final mt = n.attr.modifyTime;
       out.add(RemoteEntry(n.filename, dir, n.attr.size ?? 0,
           mt == null ? null : DateTime.fromMillisecondsSinceEpoch(mt * 1000),
-          isLink: link));
+          isLink: link, mode: n.attr.mode == null ? null : n.attr.mode!.value & 0x1ff));
     }
     out.sort((a, b) {
       if (a.isDir != b.isDir) return a.isDir ? -1 : 1;
@@ -166,6 +212,43 @@ class RemoteFs {
       writeBytesAtomic(path, Uint8List.fromList(utf8.encode(text)));
 
   Future<void> mkdir(String path) => sftp.mkdir(path);
+
+  /// Changes the permission bits of [path] (e.g. 0o644). The file type
+  /// bits are left alone.
+  Future<void> chmod(String path, int mode) => sftp.setStat(path, SftpFileAttrs(mode: SftpFileMode.value(mode & 0xfff)));
+
+  /// Uploads the local folder [local] (with everything in it) as
+  /// [remoteDir]. Existing files are replaced, existing folders reused.
+  /// [onFile] gets each file's path relative to [local]. Returns the number
+  /// of files sent.
+  Future<int> uploadDir(Directory local, String remoteDir, {void Function(String rel)? onFile}) async {
+    Future<void> md(String p) async {
+      try {
+        await sftp.mkdir(p);
+      } catch (_) {
+        // already there (or not allowed: the file uploads below will say so)
+      }
+    }
+
+    await md(remoteDir);
+    final base = local.absolute.path;
+    var n = 0;
+    final items = await local.list(recursive: true, followLinks: false).toList();
+    items.sort((a, b) => a.path.compareTo(b.path));
+    for (final e in items) {
+      final rel = e.absolute.path.substring(base.length).replaceAll('\\', '/').replaceFirst(RegExp('^/+'), '');
+      if (rel.isEmpty) continue;
+      final dest = joinRemote(remoteDir, rel);
+      if (e is Directory) {
+        await md(dest);
+      } else if (e is File) {
+        onFile?.call(rel);
+        await uploadFile(e, dest);
+        n++;
+      }
+    }
+    return n;
+  }
 
   /// Renames; system paths ([isCriticalPath]) are refused.
   Future<void> rename(String from, String to) async {

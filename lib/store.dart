@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'command_library.dart';
+import 'keybar.dart';
 import 'l10n.dart';
 import 'models.dart';
 
@@ -20,6 +21,9 @@ class AppSettings {
   String language = 'system';
   double fontSize = 13;
   String cursor = 'block'; // block | underline | bar
+
+  /// Terminal font family (see terminalFonts).
+  String font = 'JetBrainsMono';
   int scrollback = 5000;
   List<String> keys = List.of(defaultKeys);
   bool vibrate = true;
@@ -42,6 +46,27 @@ class AppSettings {
   /// Not used on phones.
   bool copyOnSelect = true;
 
+  /// Extra keys in groups of up to 4 (Settings > Customize keyboard); the
+  /// first 3 groups are the bar above the keyboard, all of them are in the
+  /// full key panel.
+  List<List<String>> keyGroups = copyGroups(defaultKeyGroups);
+
+  /// Keys the user made (combos and text macros), used as 'c:<id>' in groups.
+  List<CustomKey> customKeys = [];
+
+  /// Show the hide/show system keyboard button on the bar.
+  bool showKeyboardButton = true;
+
+  /// Double-tap on the terminal sends Tab (touch screens).
+  bool doubleTapTab = true;
+
+  /// Android volume keys while a terminal is open: 'off' or a key id.
+  String volumeUp = 'off';
+  String volumeDown = 'off';
+
+  /// Reconnect by itself when a session drops (network change, server restart).
+  bool autoReconnect = true;
+
   static const defaultKeys = [
     'esc', 'tab', 'ctrl', 'alt', '←', '↑', '↓', '→', '|', '/', '-', '~', 'home', 'end', '^C', 'paste'
   ];
@@ -52,6 +77,7 @@ class AppSettings {
         'language': language,
         'fontSize': fontSize,
         'cursor': cursor,
+        'font': font,
         'scrollback': scrollback,
         'keys': keys,
         'vibrate': vibrate,
@@ -64,6 +90,13 @@ class AppSettings {
         'logSessions': logSessions,
         'privacy': privacy,
         'copyOnSelect': copyOnSelect,
+        'keyGroups': keyGroups,
+        'customKeys': customKeys.map((k) => k.toJson()).toList(),
+        'showKeyboardButton': showKeyboardButton,
+        'doubleTapTab': doubleTapTab,
+        'volumeUp': volumeUp,
+        'volumeDown': volumeDown,
+        'autoReconnect': autoReconnect,
       };
 
   void load(Map<String, dynamic> j) {
@@ -72,6 +105,7 @@ class AppSettings {
     language = j['language'] ?? language;
     fontSize = (j['fontSize'] ?? fontSize).toDouble();
     cursor = j['cursor'] ?? cursor;
+    font = j['font'] ?? font;
     scrollback = j['scrollback'] ?? scrollback;
     keys = (j['keys'] as List?)?.cast<String>() ?? keys;
     vibrate = j['vibrate'] ?? vibrate;
@@ -84,6 +118,23 @@ class AppSettings {
     logSessions = j['logSessions'] ?? logSessions;
     privacy = j['privacy'] ?? privacy;
     copyOnSelect = j['copyOnSelect'] ?? copyOnSelect;
+    final g = j['keyGroups'];
+    if (g is List) {
+      keyGroups = [
+        for (final x in g)
+          if (x is List) x.map((e) => '$e').where(isKnownKey).take(groupMax).toList()
+      ].where((x) => x.isNotEmpty).toList();
+    } else if (j['keys'] is List && !listEquals(keys, defaultKeys)) {
+      // a key bar customised before key groups existed
+      keyGroups = [...groupsFromFlat(keys), ...copyGroups(defaultKeyGroups.skip(barGroups).toList())];
+    }
+    final ck = j['customKeys'];
+    if (ck is List) customKeys = [for (final x in ck) if (x is Map) CustomKey.fromJson(x.cast<String, dynamic>())];
+    showKeyboardButton = j['showKeyboardButton'] ?? showKeyboardButton;
+    doubleTapTab = j['doubleTapTab'] ?? doubleTapTab;
+    volumeUp = j['volumeUp'] ?? volumeUp;
+    volumeDown = j['volumeDown'] ?? volumeDown;
+    autoReconnect = j['autoReconnect'] ?? autoReconnect;
   }
 }
 
@@ -110,6 +161,9 @@ class Store extends ChangeNotifier {
   /// "My GitHub commands" in the Commands tab (in the encrypted backup).
   List<GhCommand> ghCommands = [];
 
+  /// Keys shared by many servers (Settings > Keychain).
+  List<SshKeyEntry> keychain = [];
+
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
     // Same keys since 1.0 ('settings', 'hosts', 'snippets', 'known_hosts' and
@@ -126,7 +180,56 @@ class Store extends ChangeNotifier {
     } catch (_) {
       ghCommands = [];
     }
+    try {
+      keychain = _list('keychain').map(SshKeyEntry.fromJson).toList();
+    } catch (_) {
+      keychain = [];
+    }
   }
+
+  // ---- keychain
+  Future<void> _saveKeychain() => _p.setString('keychain', jsonEncode(keychain.map((k) => k.toJson()).toList()));
+
+  SshKeyEntry? keychainEntry(String? id) => id == null ? null : keychain.where((k) => k.id == id).firstOrNull;
+
+  /// Adds or replaces a Keychain key. [privateKey] null = keep the stored one.
+  Future<void> upsertKeychain(SshKeyEntry e, {String? privateKey, String passphrase = ''}) async {
+    if (privateKey != null) {
+      await _sec.write(key: 'kc_${e.id}', value: privateKey);
+      await _sec.write(key: 'kcp_${e.id}', value: passphrase);
+    }
+    final i = keychain.indexWhere((k) => k.id == e.id);
+    if (i >= 0) {
+      keychain[i] = e;
+    } else {
+      keychain.add(e);
+    }
+    await _saveKeychain();
+    notifyListeners();
+  }
+
+  /// Removes a Keychain key; servers that used it go back to their own key.
+  Future<void> deleteKeychain(SshKeyEntry e) async {
+    keychain.removeWhere((k) => k.id == e.id);
+    await _sec.delete(key: 'kc_${e.id}');
+    await _sec.delete(key: 'kcp_${e.id}');
+    var changed = false;
+    for (final h in hosts) {
+      if (h.keyId == e.id) {
+        h.keyId = null;
+        changed = true;
+      }
+    }
+    if (changed) await _saveHosts();
+    await _saveKeychain();
+    notifyListeners();
+  }
+
+  /// The private key and passphrase of a Keychain key ('' when missing).
+  Future<(String, String)> keychainSecret(String id) async => (await _read('kc_$id'), await _read('kcp_$id'));
+
+  /// Servers using Keychain key [id].
+  int keyUsers(String id) => hosts.where((h) => h.keyId == id).length;
 
   /// Plain string preference (used by the command library cache).
   String? pref(String key) => _p.getString(key);
@@ -255,12 +358,26 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<HostSecret> secret(String id) async => HostSecret(
-        password: await _read('pw_$id'),
-        privateKey: await _read('key_$id'),
-        passphrase: await _read('pp_$id'),
-        proxyPassword: await _read('pxp_$id'),
-      );
+  /// Saved password / key of host [id]. A host that uses a Keychain key gets
+  /// that key (unless [own]: the host's own stored key, used by the backup).
+  Future<HostSecret> secret(String id, {bool own = false}) async {
+    final sec = HostSecret(
+      password: await _read('pw_$id'),
+      privateKey: await _read('key_$id'),
+      passphrase: await _read('pp_$id'),
+      proxyPassword: await _read('pxp_$id'),
+    );
+    if (own) return sec;
+    final kid = hosts.where((h) => h.id == id).firstOrNull?.keyId;
+    if (kid != null && keychainEntry(kid) != null) {
+      final (k, pp) = await keychainSecret(kid);
+      if (k.trim().isNotEmpty) {
+        sec.privateKey = k;
+        sec.passphrase = pp;
+      }
+    }
+    return sec;
+  }
 
   /// [secret], but a keystore that stalls (seen on some Android phones) gives
   /// an empty secret after [storageTimeout] instead of hanging the connect;

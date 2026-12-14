@@ -47,6 +47,9 @@ Future<PickedFile?> _pick() async {
   return PickedFile(f.name, bytes: f.bytes);
 }
 
+/// Lets the user pick a folder; its path, or null when cancelled.
+Future<String?> Function() pickFolderFromDevice = () => FilePicker.getDirectoryPath();
+
 /// Whether the system share sheet can send files here.
 bool get canShareFiles => Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
 

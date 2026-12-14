@@ -38,7 +38,29 @@ class TermSession extends ChangeNotifier {
       title = t;
       notifyListeners();
     };
+    terminal.onPrivateOSC = _osc;
   }
+
+  /// OSC 52 (tmux / vim "copy to system clipboard"): the server sends
+  /// base64 text and it lands on this device's clipboard. Reading the
+  /// clipboard back ('?') is refused on purpose.
+  void _osc(String code, List<String> args) {
+    if (code != '52' || args.length < 2) return;
+    final data = args.last;
+    if (data == '?' || data.isEmpty) return;
+    try {
+      final text = utf8.decode(base64.decode(data), allowMalformed: true);
+      Clipboard.setData(ClipboardData(text: text));
+      onClipboard?.call(text);
+    } catch (_) {}
+  }
+
+  /// Called after the server put text on the clipboard (OSC 52).
+  void Function(String text)? onClipboard;
+
+  /// Linux distribution id from /etc/os-release (ubuntu, debian, …), read once
+  /// after login for the session chip's icon. Null until known.
+  String? osId;
 
   /// The server; replaced when the user fixes it with "Edit server" after a
   /// failed connect ([useEditedHost]).
@@ -202,7 +224,9 @@ class TermSession extends ChangeNotifier {
       }
       onStage('shell');
       final shell = await client
-          .shell(pty: SSHPtyConfig(type: 'xterm-256color', width: terminal.viewWidth, height: terminal.viewHeight))
+          .shell(
+              pty: SSHPtyConfig(type: 'xterm-256color', width: terminal.viewWidth, height: terminal.viewHeight),
+              environment: host.env.isEmpty ? null : Map.of(host.env))
           .timeout(shellTimeout, onTimeout: () => throw ConnectTimeout('shell', shellTimeout));
       if (stale()) {
         // closed or reconnected while we were logging in
@@ -212,7 +236,10 @@ class TermSession extends ChangeNotifier {
       }
       _shell = shell;
       status = SessStatus.connected;
+      _autoTries = 0;
+      _prompt = prompt;
       notifyListeners();
+      _detectOs(client, gen);
       if (!_transient) Store.i.touchHost(host);
       if (Store.i.settings.logSessions) {
         final lg = await SessionLog.open(host.host);
@@ -233,8 +260,10 @@ class TermSession extends ChangeNotifier {
 
       shell.stdout.cast<List<int>>().transform(dec).listen(out, onError: (_) {});
       shell.stderr.cast<List<int>>().transform(dec).listen(out, onError: (_) {});
-      shell.done.whenComplete(() => _closed(gen)).ignore();
-      link.done.whenComplete(() => _closed(gen)).ignore();
+      // the shell ended with an exit status (the user typed exit): no
+      // automatic reconnect; a dropped connection has none
+      shell.done.whenComplete(() => _closed(gen, clean: shell.exitCode != null || shell.exitSignal != null)).ignore();
+      link.done.whenComplete(() => _closed(gen, clean: shell.exitCode != null || shell.exitSignal != null)).ignore();
       if (host.forwards.isNotEmpty) forwards.startAuto(client, host.forwards);
       final startup = host.startupCmd.trim();
       if (startup.isNotEmpty) {
@@ -286,6 +315,8 @@ class TermSession extends ChangeNotifier {
     errorDetails = '$e';
     failure = classifyNetError(e is JumpHostError ? e.cause : e);
     error = key == null ? arg : S.current.f(key, {'msg': arg ?? ''});
+    // an automatic reconnect that hit a network problem keeps trying
+    if (_autoTries > 0 && failure != null) _scheduleAuto();
     _info('');
     terminal.write('\x1b[31m✕ Connection failed\x1b[0m \x1b[90m(at ${connectStage ?? '?'}: $e)\x1b[0m\r\n');
     notifyListeners();
@@ -294,6 +325,90 @@ class TermSession extends ChangeNotifier {
   /// Test hook: fails the session with [e] as if connecting had thrown it.
   @visibleForTesting
   void debugFail(Object e) => _fail(e);
+
+  Future<void> _detectOs(SSHClient client, int gen) async {
+    if (osId != null) return;
+    try {
+      // no timeout timer: the exec ends with the connection at the latest
+      final r = await client.run('. /etc/os-release 2>/dev/null; echo "\${ID:-unknown}"');
+      if (gen != _gen) return;
+      final id = utf8.decode(r, allowMalformed: true).trim().split('\n').last.trim().toLowerCase();
+      if (id.isNotEmpty && RegExp(r'^[a-z0-9._-]+$').hasMatch(id)) {
+        osId = id;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  /// The password to type for the "insert password" key: the one typed in this
+  /// session, else the saved one ('' when none).
+  Future<String> savedPassword() async {
+    if (_typedPw != null && _typedPw!.isNotEmpty) return _typedPw!;
+    if (_transient) return '';
+    return (await Store.i.secretOrEmpty(host.id, timeout: storageTimeout)).password;
+  }
+
+  /// Redraws everything that shows this session (e.g. after its server's
+  /// own theme / font changed).
+  void refreshView() => notifyListeners();
+
+  /// Types [text] into the shell as if the user typed it (not tracked for
+  /// suggestions or history: used for passwords).
+  void sendRaw(String text) => _send(text);
+
+  // ---- auto-reconnect: a dropped session (network change, server restart)
+  // tries again by itself with growing pauses, until it works or the user
+  // closes it. Wrong password / host key problems are never retried.
+  HostKeyPrompt? _prompt;
+  int _autoTries = 0;
+  Timer? _autoTimer;
+
+  /// Seconds until the next automatic reconnect (null when none is planned).
+  int? autoReconnectIn;
+
+  void _scheduleAuto() {
+    final p = _prompt;
+    if (p == null || !Store.i.settings.autoReconnect || _autoTries >= 12) return;
+    final wait = autoReconnectDelay(_autoTries);
+    _autoTries++;
+    autoReconnectIn = wait;
+    _info('Reconnecting in $wait s (attempt $_autoTries) ...');
+    _autoTimer?.cancel();
+    _autoTimer = Timer(Duration(seconds: wait), () {
+      autoReconnectIn = null;
+      if (status == SessStatus.closed || status == SessStatus.failed) reconnect(p);
+    });
+    notifyListeners();
+  }
+
+  /// Seconds to wait before automatic reconnect number [tries] + 1.
+  static int autoReconnectDelay(int tries) => const [2, 3, 5, 10, 15, 30][tries.clamp(0, 5)];
+
+  /// Automatic reconnects tried since the last good connection.
+  int get autoTries => _autoTries;
+
+  /// Tests: pretend a connection was made with [prompt] (arms auto-reconnect).
+  @visibleForTesting
+  void debugConnected(HostKeyPrompt prompt) {
+    _prompt = prompt;
+    _autoTries = 0;
+    status = SessStatus.connected;
+    notifyListeners();
+  }
+
+  /// Tests: the connection ended; [clean] = the shell exited (typed exit).
+  @visibleForTesting
+  void debugDropped({bool clean = false}) => _closed(_gen, clean: clean);
+
+  /// Tests: a reconnect attempt failed with [e].
+  @visibleForTesting
+  void debugAutoFail(Object e) => _fail(e);
+
+  void _cancelAuto() {
+    _autoTimer?.cancel();
+    _autoTimer = null;
+    autoReconnectIn = null;
+  }
 
   /// Stores a Quick connect host like one added by hand (label = its address)
   /// and, when the user typed it in the form or ticked "Remember password",
@@ -337,13 +452,14 @@ class TermSession extends ChangeNotifier {
     _log = null;
   }
 
-  void _closed(int gen) {
+  void _closed(int gen, {bool clean = false}) {
     if (gen != _gen) return;
     if (status == SessStatus.closed || status == SessStatus.failed) return;
     _endConnection();
     status = SessStatus.closed;
     _info('\r\n[connection closed]');
     notifyListeners();
+    if (!clean) _scheduleAuto();
   }
 
   static (String?, String?) explainError(Object e) => _explain(e);
@@ -419,9 +535,21 @@ class TermSession extends ChangeNotifier {
     }
     _track(data);
     _send(data);
+    // broadcast typing: the same keys go to every other open session
+    final all = Sessions.i;
+    if (all.broadcast && all.list.contains(this)) {
+      for (final o in all.list) {
+        if (!identical(o, this) && o.status == SessStatus.connected) o._send(data);
+      }
+    }
   }
 
+  /// Tests: sees every write to the shell (also when there is none).
+  @visibleForTesting
+  void Function(String data)? debugOnSend;
+
   void _send(String data) {
+    debugOnSend?.call(data);
     final s = _shell;
     if (s == null || status != SessStatus.connected) return;
     s.write(Uint8List.fromList(utf8.encode(data)));
@@ -536,6 +664,9 @@ class TermSession extends ChangeNotifier {
   SSHClient? get client => status == SessStatus.connected ? _client : null;
 
   Future<void> reconnect(HostKeyPrompt prompt) async {
+    _autoTimer?.cancel();
+    _autoTimer = null;
+    autoReconnectIn = null;
     _cancel?.cancel();
     _gen++; // the old connection's close events must not mark the new one closed
     _endConnection();
@@ -548,6 +679,8 @@ class TermSession extends ChangeNotifier {
   }
 
   void close() {
+    _cancelAuto();
+    _autoTries = 99; // a closed session never reconnects by itself
     _cancel?.cancel();
     _gen++;
     _endConnection();
@@ -567,6 +700,14 @@ class Sessions extends ChangeNotifier {
   static final Sessions i = Sessions._();
   final List<TermSession> list = [];
 
+  /// Broadcast typing: keys typed in one terminal go to all open sessions.
+  bool broadcast = false;
+
+  void setBroadcast(bool on) {
+    broadcast = on;
+    notifyListeners();
+  }
+
   TermSession open(Host h, {bool transient = false, String? password}) {
     final s = TermSession(h, transient: transient, password: password);
     s.addListener(notifyListeners);
@@ -579,6 +720,7 @@ class Sessions extends ChangeNotifier {
     s.close();
     s.removeListener(notifyListeners);
     list.remove(s);
+    if (list.length < 2) broadcast = false;
     notifyListeners();
   }
 }

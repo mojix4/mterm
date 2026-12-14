@@ -334,3 +334,14 @@ ThemeData appTheme({Brightness mode = Brightness.dark, bool rtlFont = true}) {
     dividerTheme: DividerThemeData(color: p.line, space: 1, thickness: 1),
   );
 }
+
+/// Monospace fonts bundled for the terminal (family -> shown name).
+const Map<String, String> terminalFonts = {
+  'JetBrainsMono': 'JetBrains Mono',
+  'FiraCode': 'Fira Code',
+  'SourceCodePro': 'Source Code Pro',
+  'UbuntuMono': 'Ubuntu Mono',
+};
+
+/// [name] if it is a bundled font, else JetBrains Mono.
+String terminalFont(String? name) => terminalFonts.containsKey(name) ? name! : 'JetBrainsMono';
