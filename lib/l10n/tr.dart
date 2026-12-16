@@ -666,7 +666,7 @@ const Map<String, String> tr = {
   'keySendsHint': '^X = Ctrl+X, \\e = Esc, \\n = Enter, \\t = Tab; diğer her şey olduğu gibi yazılır',
   'showKeyboardButton': 'Klavye düğmesini göster',
   'doubleTapTab': 'Çift dokunma Tab gönderir',
-  'gesturesHint': 'Ok tuşları için terminalde basılı tutup sürükleyin; Kopyala / Yapıştır için basılı tutup bırakın',
+  'gesturesHint': 'Uzun basma metni seçer (genişletmek için sürükleyin, sonra tutamaçları kullanın); bırakınca Kopyala / Yapıştır',
   'volumeUp': 'Ses açma tuşu',
   'volumeDown': 'Ses kısma tuşu',
   'volumeKeysHint': 'Terminal açıkken',
@@ -703,4 +703,9 @@ const Map<String, String> tr = {
   'perm_read': 'Okuma',
   'perm_write': 'Yazma',
   'perm_execute': 'Çalıştırma',
+  'selectLine': 'Satırı seç',
+  'selectScreen': 'Ekranı seç',
+  'selectAll': 'Tümünü seç',
+  'longPressArrows': 'Uzun bas + sürükle = ok tuşları',
+  'longPressArrowsHint': 'Kapalı: uzun basma metni seçer, sürüklemek seçimi genişletir. Joystick tuşu her zaman ok gönderir.',
 };

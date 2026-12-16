@@ -46,7 +46,7 @@ class Background {
   /// Starts / updates / stops the service to match the live sessions.
   Future<void> sync() async {
     if (!_android) return;
-    final live = Sessions.i.list.where((s) => s.isLive).toList();
+    final live = Sessions.i.list.where((s) => s.keepsAlive).toList();
     if (live.isEmpty) {
       if (!_running) return;
       _running = false;

@@ -109,6 +109,16 @@ class SettingsScreen extends StatelessWidget {
                     _save();
                   },
                 ),
+                SwitchListTile(
+                  key: const ValueKey('long-press-arrows'),
+                  title: Text(s['longPressArrows']),
+                  subtitle: Text(s['longPressArrowsHint'], style: TextStyle(color: p.muted)),
+                  value: st.longPressArrows,
+                  onChanged: (v) {
+                    st.longPressArrows = v;
+                    _save();
+                  },
+                ),
               ],
               if (defaultTargetPlatform == TargetPlatform.android) ...[
                 _choice<String>(context, s['volumeUp'], st.volumeUp, {for (final k in volumeChoices) k: volumeLabel(k, s)},

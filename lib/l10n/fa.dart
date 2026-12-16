@@ -666,7 +666,7 @@ const Map<String, String> fa = {
   'keySendsHint': '‎^X‎ یعنی Ctrl+X، ‎\\e‎ یعنی Esc، ‎\\n‎ یعنی Enter، ‎\\t‎ یعنی Tab؛ بقیه همان‌طور تایپ می‌شود',
   'showKeyboardButton': 'نمایش دکمه کیبورد',
   'doubleTapTab': 'دو ضربه = Tab',
-  'gesturesHint': 'روی ترمینال نگه دارید و بکشید برای کلیدهای جهت؛ نگه دارید و رها کنید برای کپی / چسباندن',
+  'gesturesHint': 'نگه داشتن متن را انتخاب می‌کند (بکشید تا بزرگ‌تر شود، بعد با دستگیره‌ها تنظیم کنید)؛ رها کنید برای کپی / چسباندن',
   'volumeUp': 'کلید افزایش صدا',
   'volumeDown': 'کلید کاهش صدا',
   'volumeKeysHint': 'وقتی ترمینال باز است',
@@ -703,4 +703,9 @@ const Map<String, String> fa = {
   'perm_read': 'خواندن',
   'perm_write': 'نوشتن',
   'perm_execute': 'اجرا',
+  'selectLine': 'انتخاب خط',
+  'selectScreen': 'انتخاب صفحه',
+  'selectAll': 'انتخاب همه',
+  'longPressArrows': 'نگه داشتن + کشیدن = کلیدهای جهت',
+  'longPressArrowsHint': 'خاموش: نگه داشتن متن را انتخاب می‌کند و کشیدن انتخاب را بزرگ‌تر می‌کند. کلید جوی‌استیک همیشه جهت می‌فرستد.',
 };

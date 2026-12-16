@@ -691,7 +691,7 @@ const Map<String, String> en = {
   'keySendsHint': '^X = Ctrl+X, \\e = Esc, \\n = Enter, \\t = Tab; anything else is typed as is',
   'showKeyboardButton': 'Show keyboard button',
   'doubleTapTab': 'Double-tap sends Tab',
-  'gesturesHint': 'Hold and drag on the terminal for arrow keys; hold and let go for Copy / Paste',
+  'gesturesHint': 'Long-press selects text (drag to extend it, then use the handles); let go for Copy / Paste',
   'volumeUp': 'Volume up key',
   'volumeDown': 'Volume down key',
   'volumeKeysHint': 'While a terminal is open',
@@ -728,4 +728,9 @@ const Map<String, String> en = {
   'perm_read': 'Read',
   'perm_write': 'Write',
   'perm_execute': 'Run',
+  'selectLine': 'Select line',
+  'selectScreen': 'Select screen',
+  'selectAll': 'Select all',
+  'longPressArrows': 'Long-press + drag = arrow keys',
+  'longPressArrowsHint': 'Off: long-press selects text and dragging extends the selection. The joystick key always sends arrows.',
 };

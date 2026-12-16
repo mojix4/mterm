@@ -664,7 +664,7 @@ const Map<String, String> zh = {
   'keySendsHint': '^X = Ctrl+X，\\e = Esc，\\n = 回车，\\t = Tab；其他按原样输入',
   'showKeyboardButton': '显示键盘按钮',
   'doubleTapTab': '双击发送 Tab',
-  'gesturesHint': '在终端上长按并拖动发送方向键；长按后松开显示复制 / 粘贴',
+  'gesturesHint': '长按选择文本（拖动扩展，再用手柄调整）；松开显示复制 / 粘贴',
   'volumeUp': '音量加键',
   'volumeDown': '音量减键',
   'volumeKeysHint': '终端打开时',
@@ -701,4 +701,9 @@ const Map<String, String> zh = {
   'perm_read': '读',
   'perm_write': '写',
   'perm_execute': '执行',
+  'selectLine': '选择整行',
+  'selectScreen': '选择当前屏幕',
+  'selectAll': '全选',
+  'longPressArrows': '长按并拖动 = 方向键',
+  'longPressArrowsHint': '关闭时：长按选择文本，拖动扩展选择。摇杆键始终发送方向键。',
 };

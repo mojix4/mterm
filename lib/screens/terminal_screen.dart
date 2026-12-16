@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryMouseButton;
+import 'package:flutter/gestures.dart' show LongPressGestureRecognizer, PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,6 +16,7 @@ import '../l10n.dart';
 import '../links.dart';
 import '../models.dart';
 import '../privacy.dart';
+import '../selection.dart';
 import '../session.dart';
 import '../term_search.dart';
 import '../store.dart';
@@ -44,7 +45,7 @@ void copyOnMouseUp(PointerUpEvent e, TerminalController c, Terminal t) {
   scheduleMicrotask(() {
     final sel = c.selection;
     if (sel == null) return;
-    final text = t.buffer.getText(sel);
+    final text = selectionText(t.buffer, sel);
     if (text.trim().isNotEmpty) Clipboard.setData(ClipboardData(text: text));
   });
 }
@@ -59,6 +60,27 @@ Future<void> terminalRightClick(Offset at, Future<void> Function() paste, void F
   }
 }
 
+/// Ctrl+Shift+C (Cmd+C on macOS): copies exactly the selected characters
+/// (soft-wrapped rows joined, no trailing blanks or newline) instead of
+/// xterm's raw buffer text.
+class TerminalCopyIntent extends Intent {
+  const TerminalCopyIntent();
+}
+
+/// Handles [TerminalCopyIntent] for the terminal under it.
+Widget terminalCopyActions(TerminalController c, Terminal t, Widget child) => Actions(
+      actions: {
+        TerminalCopyIntent: CallbackAction<TerminalCopyIntent>(onInvoke: (_) {
+          final sel = c.selection;
+          if (sel == null) return null;
+          final text = selectionText(t.buffer, sel);
+          if (text.isNotEmpty) Clipboard.setData(ClipboardData(text: text));
+          return null;
+        }),
+      },
+      child: child,
+    );
+
 /// Opens a link from the terminal in the browser (replaceable in tests).
 Future<void> Function(String url) openLink = (u) async {
   await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
@@ -70,7 +92,8 @@ const splitMinWidth = 900.0;
 /// Terminal keyboard shortcuts. Desktop adds Ctrl+Shift+V paste to xterm's
 /// Ctrl+V paste and Ctrl+Shift+C copy; mobile keeps xterm's defaults.
 Map<ShortcutActivator, Intent> terminalShortcuts() => {
-      ...defaultTerminalShortcuts,
+      for (final e in defaultTerminalShortcuts.entries)
+        e.key: e.value is CopySelectionTextIntent ? const TerminalCopyIntent() : e.value,
       if (isDesktop)
         const SingleActivator(LogicalKeyboardKey.keyV, control: true, shift: true):
             const PasteTextIntent(SelectionChangedCause.keyboard),
@@ -139,7 +162,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   /// OSC 52: the server (tmux / vim) put text on this device's clipboard.
   void _serverCopied(String text) {
-    if (mounted) toast(context, S.of(context)['clipboardFromServer']);
+    if (mounted) _toast(S.of(context)['clipboardFromServer']);
   }
 
   /// Quick connect: once logged in, ask (without blocking) whether to keep the server.
@@ -150,7 +173,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   @override
   void dispose() {
-    _holdTimer?.cancel();
+    _stopEdge();
+    _magnifierAt.dispose();
     s.removeListener(_offerSave);
     if (s.onClipboard == _serverCopied) s.onClipboard = null;
     // a terminal opened in this one's place (session switch) keeps its own
@@ -186,41 +210,60 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   // Touch gestures on the terminal:
-  //  - long press + release: Copy / Paste menu
-  //  - long press + drag: arrow keys (one per [arrowStep] px)
+  //  - long press: selects the word / URL / IP:port/path / e-mail / file path
+  //    under the finger (soft-wrapped rows joined); dragging before letting
+  //    go extends the selection; letting go opens the Copy / Paste menu
+  //  - long press + drag sends arrow keys instead when Settings > Terminal >
+  //    "Long-press + drag = arrow keys" is on (off by default since v1.0.21;
+  //    the joystick key on the bar always sends arrows)
+  //  - once text is selected, two handles move its start and end (also across
+  //    rows; the terminal scrolls when a handle is dragged near an edge)
   //  - double tap: Tab (Settings > Terminal, on by default)
-  Timer? _holdTimer;
-  Offset? _holdAt;
-  bool _held = false;
-  bool _dragArrows = false;
-  Offset _arrowAcc = Offset.zero;
-  Offset? _lastMove;
   DateTime? _downTime;
   Offset? _downPos;
   DateTime? _lastTap;
   Offset? _lastTapPos;
 
-  /// Pixels of drag per arrow key (long press + drag).
+  // long press
+  bool _lpActive = false;
+  bool _lpArrows = false;
+  CellOffset? _lpCell;
+  BufferRangeLine? _lpAnchor;
+  Offset _arrowAcc = Offset.zero;
+  Offset? _lpLast;
+
+  // selection handles
+  int? _handlePointer;
+  bool _handleIsStart = false;
+  CellOffset? _handleFixed;
+  Offset? _handleLast;
+  // finger position minus the handle's anchor (the selection edge) at touch
+  Offset _handleGrab = Offset.zero;
+  // where the magnifier looks (stack coordinates) while a handle is dragged
+  final _magnifierAt = ValueNotifier<Offset?>(null);
+
+  // scrolling while a selection is dragged near the top / bottom edge
+  Timer? _edgeTimer;
+  int _edgeDir = 0;
+  Offset? _edgePos;
+  void Function(Offset)? _edgeApply;
+
+  /// Pixels of drag per arrow key (long press + drag, when switched on).
   static const arrowStep = 16.0;
 
+  /// A long press is recognised a little before xterm's own (500 ms), so
+  /// MTerm decides what it does (select / extend / arrows).
+  static const longPressTime = Duration(milliseconds: 450);
+
   void _onDown(PointerDownEvent e) {
+    if (e.pointer == _handlePointer) return; // a selection handle has it
     _pointers[e.pointer] = e.position;
-    _holdTimer?.cancel();
-    _held = false;
-    _dragArrows = false;
-    if (_pointers.length == 1 && e.kind == PointerDeviceKind.touch) {
-      _holdAt = e.position;
-      _lastMove = e.position;
-      _arrowAcc = Offset.zero;
-      _downTime = DateTime.now();
-      _downPos = e.position;
-      _holdTimer = Timer(const Duration(milliseconds: 450), () => _held = true);
-    } else if (_pointers.length == 1 && e.kind == PointerDeviceKind.mouse && e.buttons == kPrimaryMouseButton) {
-      _holdAt = null;
+    if (_pointers.length == 1 &&
+        (e.kind == PointerDeviceKind.touch ||
+            (e.kind == PointerDeviceKind.mouse && e.buttons == kPrimaryMouseButton))) {
       _downTime = DateTime.now();
       _downPos = e.position;
     } else {
-      _holdAt = null;
       _downTime = null;
     }
     if (_pointers.length == 2) {
@@ -232,27 +275,6 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _onMove(PointerMoveEvent e) {
     if (!_pointers.containsKey(e.pointer)) return;
     _pointers[e.pointer] = e.position;
-    final h = _holdAt;
-    if (!_held && h != null && (e.position - h).distance > 12) {
-      _holdTimer?.cancel();
-      _holdAt = null;
-    }
-    if (_held && h != null && _pointers.length == 1) {
-      _arrowAcc += e.position - (_lastMove ?? e.position);
-      final arrows = arrowsFor(_arrowAcc, arrowStep);
-      if (arrows.keys.isNotEmpty) {
-        if (!_dragArrows) {
-          _dragArrows = true;
-          controller.clearSelection();
-        }
-        for (final k in arrows.keys) {
-          s.key(specialKeys[k]!);
-        }
-        _arrowAcc = arrows.rest;
-        HapticFeedback.selectionClick();
-      }
-    }
-    _lastMove = e.position;
     final d0 = _pinchStartDist;
     if (_pointers.length == 2 && d0 != null && d0 > 0) {
       final f = (_pinchStartFont * _dist() / d0).roundToDouble();
@@ -261,28 +283,304 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _onUp(PointerEvent e) {
-    if (e is PointerUpEvent) copyOnMouseUp(e, controller, s.terminal);
+    if (e is PointerUpEvent) {
+      _mouseDoubleClick(e);
+      copyOnMouseUp(e, controller, s.terminal);
+    }
+    if (!_pointers.containsKey(e.pointer)) return;
     _pointers.remove(e.pointer);
-    _holdTimer?.cancel();
-    if (_dragArrows) {
-      controller.clearSelection();
-    } else if (_held && _holdAt != null && e is PointerUpEvent && _pointers.isEmpty) {
-      _showEditMenu(e.position);
-    } else if (e is PointerUpEvent && _pointers.isEmpty && _downTime != null && _downPos != null) {
+    if (!_lpActive && e is PointerUpEvent && _pointers.isEmpty && _downTime != null && _downPos != null) {
       if (e.kind == PointerDeviceKind.mouse) {
         _clicked(e.position);
       } else {
         _tapped(e.position);
       }
     }
-    _held = false;
-    _dragArrows = false;
-    _holdAt = null;
     _downTime = null;
     if (_pinchStartDist != null && _pointers.length < 2) {
       _pinchStartDist = null;
       _setFont(fontSize);
     }
+  }
+
+  Map<Type, GestureRecognizerFactory> get _gestures => {
+        LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+          () => LongPressGestureRecognizer(
+            debugOwner: this,
+            duration: longPressTime,
+            supportedDevices: const {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.stylus,
+              PointerDeviceKind.invertedStylus,
+            },
+          ),
+          (r) => r
+            ..onLongPressStart = _lpStart
+            ..onLongPressMoveUpdate = _lpMove
+            ..onLongPressEnd = _lpEnd
+            ..onLongPressCancel = _lpReset,
+        ),
+      };
+
+  /// The terminal cell under global point [g], or null before layout.
+  CellOffset? _cellAt(Offset g) {
+    final r = _tvKey.currentState?.renderTerminal;
+    if (r == null || !r.hasSize || !r.attached) return null;
+    return r.getCellOffset(r.globalToLocal(g));
+  }
+
+  void _setSel(BufferRange? r) {
+    if (r == null) return;
+    final b = s.terminal.buffer;
+    final n = r.normalized;
+    controller.setSelection(b.createAnchorFromOffset(n.begin), b.createAnchorFromOffset(n.end),
+        mode: SelectionMode.line);
+  }
+
+  void _lpStart(LongPressStartDetails d) {
+    if (_handlePointer != null || _pointers.length > 1) return;
+    final c = _cellAt(d.globalPosition);
+    if (c == null) return;
+    _lpActive = true;
+    _lpArrows = false;
+    _arrowAcc = Offset.zero;
+    _lpLast = d.globalPosition;
+    _lpCell = c;
+    _lpAnchor = smartRangeAt(s.terminal.buffer, c);
+    if (_lpAnchor != null) {
+      _setSel(_lpAnchor);
+    } else {
+      controller.clearSelection();
+    }
+    HapticFeedback.selectionClick();
+  }
+
+  void _lpMove(LongPressMoveUpdateDetails d) {
+    if (!_lpActive) return;
+    final g = d.globalPosition;
+    if (Store.i.settings.longPressArrows) {
+      _arrowAcc += g - (_lpLast ?? g);
+      _lpLast = g;
+      final arrows = arrowsFor(_arrowAcc, arrowStep);
+      if (arrows.keys.isNotEmpty) {
+        if (!_lpArrows) {
+          _lpArrows = true;
+          controller.clearSelection();
+        }
+        for (final k in arrows.keys) {
+          s.key(specialKeys[k]!);
+        }
+        _arrowAcc = arrows.rest;
+        HapticFeedback.selectionClick();
+      }
+      return;
+    }
+    _extendTo(g);
+    _edge(g, _extendTo);
+  }
+
+  /// Long press + drag: from the token where the press started to the one
+  /// (or the cell) under [g].
+  void _extendTo(Offset g) {
+    final c = _cellAt(g), start = _lpCell;
+    if (c == null || start == null) return;
+    final b = s.terminal.buffer;
+    final anchor = _lpAnchor ?? cellRange(start);
+    _setSel(mergeRanges(anchor, smartRangeAt(b, c) ?? cellRange(c)));
+  }
+
+  void _lpEnd(LongPressEndDetails d) {
+    if (!_lpActive) return;
+    final arrows = _lpArrows;
+    _lpReset();
+    if (arrows) {
+      controller.clearSelection();
+    } else {
+      _showEditMenu(d.globalPosition);
+    }
+  }
+
+  void _lpReset() {
+    _stopEdge();
+    _lpActive = false;
+    _lpArrows = false;
+    _lpCell = null;
+    _lpAnchor = null;
+  }
+
+  // ---- auto-scroll near the edges while a selection is dragged
+  void _edge(Offset g, void Function(Offset) apply) {
+    final r = _tvKey.currentState?.renderTerminal;
+    if (r == null || !r.hasSize) return;
+    _edgePos = g;
+    _edgeApply = apply;
+    final y = r.globalToLocal(g).dy;
+    final lh = r.lineHeight;
+    _edgeDir = y < lh ? -1 : (y > r.size.height - lh ? 1 : 0);
+    if (_edgeDir == 0) {
+      _stopEdge();
+      return;
+    }
+    _edgeTimer ??= Timer.periodic(const Duration(milliseconds: 60), (_) {
+      if (!mounted || !scroll.hasClients || _edgeDir == 0) return;
+      final p = scroll.position;
+      final t = (p.pixels + _edgeDir * lh).clamp(p.minScrollExtent, p.maxScrollExtent).toDouble();
+      if (t == p.pixels) return;
+      scroll.jumpTo(t);
+      final at = _edgePos;
+      if (at != null) _edgeApply?.call(at);
+    });
+  }
+
+  void _stopEdge() {
+    _edgeTimer?.cancel();
+    _edgeTimer = null;
+    _edgeDir = 0;
+    _edgeApply = null;
+  }
+
+  // ---- selection handles (touch)
+  /// Stack position of the bottom-left corner of cell [c].
+  Offset? _cellBottom(CellOffset c) {
+    final r = _tvKey.currentState?.renderTerminal;
+    final box = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (r == null || box == null || !r.hasSize || !box.hasSize || !r.attached) return null;
+    return box.globalToLocal(r.localToGlobal(r.getOffset(c) + Offset(0, r.lineHeight)));
+  }
+
+  /// Height of one terminal row in pixels.
+  double get _lineHeight => _tvKey.currentState?.renderTerminal.lineHeight ?? 16;
+
+  /// Touch area of a selection handle (the drawn knob is smaller).
+  static const handleSize = 48.0;
+
+  /// Size of the magnifier shown above the finger while a handle is dragged.
+  static const magnifierSize = Size(132, 52);
+
+  Widget _handles(Color color) => Positioned.fill(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([controller, scroll, _magnifierAt]),
+          builder: (context, _) {
+            final sel = controller.selection?.normalized;
+            if (sel == null || isDesktop) {
+              return const SizedBox.shrink();
+            }
+            final a = _cellBottom(sel.begin), b = _cellBottom(sel.end);
+            final m = _magnifierAt.value;
+            return Stack(clipBehavior: Clip.hardEdge, children: [
+              if (a != null) _handle(true, a, color),
+              if (b != null) _handle(false, b, color),
+              if (m != null) _magnifier(m, color),
+            ]);
+          },
+        ),
+      );
+
+  /// A loupe above the finger showing the text around the dragged edge 1.6x,
+  /// so one character can be picked on a phone.
+  Widget _magnifier(Offset at, Color color) {
+    final lift = magnifierSize.height / 2 + _lineHeight * 1.5 + 8;
+    return Positioned(
+      key: const ValueKey('sel-magnifier'),
+      left: at.dx - magnifierSize.width / 2,
+      top: at.dy - lift - magnifierSize.height / 2,
+      child: IgnorePointer(
+        child: RawMagnifier(
+          size: magnifierSize,
+          magnificationScale: 1.6,
+          focalPointOffset: Offset(0, lift),
+          decoration: MagnifierDecoration(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: color, width: 1.5),
+            ),
+            shadows: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _handle(bool start, Offset at, Color color) => Positioned(
+        key: ValueKey(start ? 'sel-handle-start' : 'sel-handle-end'),
+        left: at.dx - handleSize / 2,
+        top: at.dy - 4,
+        width: handleSize,
+        height: handleSize,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (e) {
+            final sel = controller.selection?.normalized;
+            final box = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+            if (sel == null || box == null) return;
+            _handlePointer = e.pointer;
+            _handleIsStart = start;
+            _handleFixed = start ? sel.end : sel.begin;
+            _handleLast = e.position;
+            _handleGrab = e.position - box.localToGlobal(at);
+            _magnifierAt.value = at - Offset(0, _lineHeight / 2);
+          },
+          onPointerMove: (e) {
+            if (e.pointer != _handlePointer) return;
+            _handleLast = e.position;
+            _dragHandle(e.position);
+            _edge(e.position, _dragHandle);
+          },
+          onPointerUp: (e) => _handleUp(e, menu: true),
+          onPointerCancel: (e) => _handleUp(e, menu: false),
+          child: Align(
+            alignment: const Alignment(0, -0.75),
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(start ? 0 : 11),
+                  topRight: Radius.circular(start ? 11 : 0),
+                  bottomLeft: const Radius.circular(11),
+                  bottomRight: const Radius.circular(11),
+                ),
+                boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 3)],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /// Moves the dragged handle one character at a time to the character the
+  /// finger points at. The finger is on the knob below the text, so the
+  /// point is the handle's own anchor (where the finger grabbed it), lifted
+  /// to the middle of the selected character next to it. A start handle takes the character's
+  /// left edge, an end handle its right edge; dragging past the other handle
+  /// swaps the ends.
+  void _dragHandle(Offset g) {
+    final fixed = _handleFixed;
+    if (fixed == null) return;
+    // at rest the aim is the middle of the first (start handle) or last (end
+    // handle) selected character, so a touch without a move changes nothing
+    final cw = _tvKey.currentState?.renderTerminal.cellSize.width ?? 8;
+    final aim = g - _handleGrab + Offset(_handleIsStart ? cw / 2 : -cw / 2, -_lineHeight / 2);
+    final c = _cellAt(aim);
+    if (c == null) return;
+    final box = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null) _magnifierAt.value = box.globalToLocal(aim);
+    final end = CellOffset(c.x + 1, c.y);
+    if (_handleIsStart) {
+      _setSel(c.isBefore(fixed) ? BufferRangeLine(c, fixed) : BufferRangeLine(fixed, end));
+    } else {
+      _setSel(fixed.isBefore(end) ? BufferRangeLine(fixed, end) : BufferRangeLine(c, fixed));
+    }
+  }
+
+  void _handleUp(PointerEvent e, {required bool menu}) {
+    if (e.pointer != _handlePointer) return;
+    _stopEdge();
+    _handlePointer = null;
+    _handleFixed = null;
+    _magnifierAt.value = null;
+    final at = _handleLast ?? e.position;
+    if (menu && controller.selection != null) _showEditMenu(at);
   }
 
   /// The URL under [global] in the terminal, or null.
@@ -293,6 +591,31 @@ class _TerminalScreenState extends State<TerminalScreen> {
     if (!r.hasSize) return null;
     final c = r.getCellOffset(r.globalToLocal(global));
     return linkAtCell(s.terminal.buffer, c.x, c.y);
+  }
+
+  DateTime? _lastClick;
+  Offset? _lastClickPos;
+
+  /// Mouse double-click (Windows): selects the same smart token as a long
+  /// press on a phone (the value of KEY=VALUE, a whole URL / path / IP),
+  /// replacing xterm's plain word selection. Runs before copy-on-select.
+  void _mouseDoubleClick(PointerUpEvent e) {
+    if (e.kind != PointerDeviceKind.mouse || _downPos == null || (e.position - _downPos!).distance > 4) {
+      return;
+    }
+    final now = DateTime.now(), last = _lastClick, lastPos = _lastClickPos;
+    if (last != null && lastPos != null && now.difference(last) < const Duration(milliseconds: 400) &&
+        (e.position - lastPos).distance < 6) {
+      _lastClick = null;
+      final c = _cellAt(e.position);
+      final r = c == null ? null : smartRangeAt(s.terminal.buffer, c);
+      // xterm's double-tap recognizer handles this pointer after the
+      // Listener; take over once it has (still before copy-on-select)
+      if (r != null) scheduleMicrotask(() => _setSel(r));
+      return;
+    }
+    _lastClick = now;
+    _lastClickPos = e.position;
   }
 
   /// Mouse click: Ctrl+click on a link opens it.
@@ -356,7 +679,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         final pw = await s.savedPassword();
         if (!mounted) return;
         if (pw.isEmpty) {
-          toast(context, S.of(context)['noSavedPassword']);
+          _toast(S.of(context)['noSavedPassword']);
         } else {
           s.sendRaw(pw);
         }
@@ -377,6 +700,31 @@ class _TerminalScreenState extends State<TerminalScreen> {
           _hideKeyboard();
         }
     }
+  }
+
+  final _bodyKey = GlobalKey();
+
+  /// A short message that floats above the key bar (and the key panel), so
+  /// it never covers the keys for its two seconds.
+  void _toast(String msg) {
+    if (!mounted) return;
+    var lift = 0.0;
+    final body = _bodyKey.currentContext?.findRenderObject() as RenderBox?;
+    final term = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (body != null && term != null && body.hasSize && term.hasSize) {
+      final bodyBottom = body.localToGlobal(Offset(0, body.size.height)).dy;
+      final termBottom = term.localToGlobal(Offset(0, term.size.height)).dy;
+      lift = math.max(0, bodyBottom - termBottom);
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        key: const ValueKey('term-toast'),
+        content: Text(msg),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(16, 0, 16, lift + 8),
+      ));
   }
 
   void _hideKeyboard() => SystemChannels.textInput.invokeMethod('TextInput.hide');
@@ -431,7 +779,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final l = S.of(context);
     final hosts = Store.i.hosts;
     if (hosts.isEmpty) {
-      toast(context, l['noHosts']);
+      _toast(l['noHosts']);
       return;
     }
     final h = await showDialog<Host>(
@@ -498,27 +846,75 @@ class _TerminalScreenState extends State<TerminalScreen> {
     if (v == 'open') openLink(url);
     if (v == 'copy') {
       await Clipboard.setData(ClipboardData(text: url));
-      if (mounted) toast(context, l['copied']);
+      if (mounted) _toast(l['copied']);
     }
   }
 
+  /// Long press / right-click / handle release: Copy, Paste, Select line,
+  /// Select screen, Select all, and Copy link / Open link when the press or
+  /// the selection is a link.
   Future<void> _showEditMenu(Offset at) async {
     final l = S.of(context);
-    final hasSel = controller.selection != null;
+    final sel = controller.selection;
+    final buf = s.terminal.buffer;
+    final text = sel == null ? '' : selectionText(buf, sel);
+    final link = (text.isEmpty ? null : linkOfText(text)) ?? _linkAt(at);
     final size = MediaQuery.of(context).size;
+    PopupMenuItem<String> item(String v, String label) =>
+        PopupMenuItem(key: ValueKey('menu-$v'), value: v, height: 44, child: Text(label));
     final v = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy - 56, size.width - at.dx, size.height - at.dy),
       items: [
-        if (hasSel) PopupMenuItem(value: 'copy', child: Text(l['copySelection'])),
-        PopupMenuItem(value: 'paste', child: Text(l['paste'])),
+        if (text.isNotEmpty) item('copy', l['copy']),
+        item('paste', l['paste']),
+        item('line', l['selectLine']),
+        item('screen', l['selectScreen']),
+        item('all', l['selectAll']),
+        if (link != null) item('copyLink', l['copyLink']),
+        if (link != null) item('openLink', l['openLink']),
       ],
     );
-    if (v == 'copy') _copy();
-    if (v == 'paste') {
-      controller.clearSelection();
-      await _paste();
-      focus.requestFocus();
+    if (!mounted) return;
+    switch (v) {
+      case 'copy':
+        _copy();
+      case 'paste':
+        controller.clearSelection();
+        await _paste();
+        focus.requestFocus();
+      case 'line':
+      case 'screen':
+      case 'all':
+        final r = _rangeFor(v!, at);
+        if (r == null) return;
+        _setSel(r);
+        await _showEditMenu(at);
+      case 'copyLink':
+        await Clipboard.setData(ClipboardData(text: link!));
+        controller.clearSelection();
+        if (mounted) _toast(l['copied']);
+      case 'openLink':
+        controller.clearSelection();
+        openLink(link!);
+    }
+  }
+
+  /// The range "Select line" / "Select screen" / "Select all" picks.
+  BufferRangeLine? _rangeFor(String what, Offset at) {
+    final b = s.terminal.buffer;
+    final r = _tvKey.currentState?.renderTerminal;
+    if (r == null || !r.hasSize) return null;
+    switch (what) {
+      case 'line':
+        final c = _cellAt(at);
+        return c == null ? null : lineRangeAt(b, c.y);
+      case 'screen':
+        final top = r.getCellOffset(Offset.zero).y;
+        final bottom = r.getCellOffset(Offset(0, r.size.height - 1)).y;
+        return rowsRange(b, top, bottom);
+      default:
+        return allRange(b);
     }
   }
 
@@ -532,12 +928,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final sel = controller.selection;
     final l = S.of(context);
     if (sel == null) {
-      toast(context, l['selectHint']);
+      _toast(l['selectHint']);
       return;
     }
-    Clipboard.setData(ClipboardData(text: s.terminal.buffer.getText(sel)));
+    Clipboard.setData(ClipboardData(text: selectionText(s.terminal.buffer, sel)));
     controller.clearSelection();
-    toast(context, l['copied']);
+    _toast(l['copied']);
   }
 
   void _snippets() {
@@ -766,7 +1162,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                     ? null
                     : () {
                         Sessions.i.setBroadcast(!Sessions.i.broadcast);
-                        toast(context, l[Sessions.i.broadcast ? 'broadcastOn' : 'broadcastOff']);
+                        _toast(l[Sessions.i.broadcast ? 'broadcastOn' : 'broadcastOff']);
                       },
               ),
               PopupMenuButton<String>(
@@ -820,7 +1216,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
           ),
           body: SafeArea(
             top: false,
-            child: Column(children: [
+            child: Column(key: _bodyKey, children: [
               SessionBar(
                 current: s,
                 onSwitch: _switchTo,
@@ -838,8 +1234,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
                     onPointerMove: _onMove,
                     onPointerUp: _onUp,
                     onPointerCancel: _onUp,
-                    child: LayoutBuilder(builder: (context, box) => Stack(key: _stackKey, children: [
-                      TerminalView(
+                    child: RawGestureDetector(
+                     gestures: _gestures,
+                     child: LayoutBuilder(builder: (context, box) => Stack(key: _stackKey, children: [
+                      terminalCopyActions(controller, s.terminal, TerminalView(
                         s.terminal,
                         key: _tvKey,
                         controller: controller,
@@ -864,8 +1262,9 @@ class _TerminalScreenState extends State<TerminalScreen> {
                           fontFamily: family,
                           fontFamilyFallback: const ['monospace', 'Vazirmatn', 'Noto Color Emoji'],
                         ),
-                      ),
+                      )),
                       if (sugg.isNotEmpty && s.status == SessStatus.connected) _predictions(sugg, box, light),
+                      _handles(context.pal.accent),
                       if (s.status == SessStatus.failed)
                         Positioned.fill(
                           child: Directionality(
@@ -879,6 +1278,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                         Positioned(
                             left: 12, right: 12, bottom: 12, child: ConnectingBanner(session: s, onCancel: s.close)),
                     ])),
+                    ),
                   ),
                 ), theme, light),
               ),
@@ -1199,12 +1599,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
     try {
       added = await s.installPublicKey(line);
     } catch (e) {
-      if (mounted) toast(context, l.f('opFailed', {'msg': '$e'}));
+      if (mounted) _toast(l.f('opFailed', {'msg': '$e'}));
       return;
     }
     if (newPem != null) await Store.i.saveKey(h.id, newPem.trim());
     if (!mounted) return;
-    toast(context, added ? l['keyInstalled'] : l['keyAlreadyInstalled']);
+    _toast(added ? l['keyInstalled'] : l['keyAlreadyInstalled']);
     if (h.auth != 'key' && await confirm(context, l['useKeyTitle'], l['useKeyBody'], ok: l['useKey'])) {
       h.auth = 'key';
       await Store.i.updateHost(h);
@@ -1359,7 +1759,7 @@ class _SplitPaneState extends State<SplitPane> {
         Expanded(
           child: Listener(
            onPointerUp: (e) => copyOnMouseUp(e, controller, s.terminal),
-           child: TerminalView(
+           child: terminalCopyActions(controller, s.terminal, TerminalView(
             s.terminal,
             controller: controller,
             focusNode: focus,
@@ -1382,7 +1782,7 @@ class _SplitPaneState extends State<SplitPane> {
               fontFamily: terminalFont(s.host.termFont ?? st.font),
               fontFamilyFallback: const ['monospace', 'Vazirmatn', 'Noto Color Emoji'],
             ),
-           ),
+           )),
           ),
         ),
       ]),

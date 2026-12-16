@@ -667,7 +667,7 @@ const Map<String, String> de = {
   'keySendsHint': '^X = Strg+X, \\e = Esc, \\n = Enter, \\t = Tab; alles andere wird so getippt',
   'showKeyboardButton': 'Tastatur-Taste anzeigen',
   'doubleTapTab': 'Doppeltippen sendet Tab',
-  'gesturesHint': 'Auf dem Terminal halten und ziehen für Pfeiltasten; halten und loslassen für Kopieren / Einfügen',
+  'gesturesHint': 'Langes Drücken markiert Text (ziehen zum Erweitern, dann die Griffe nutzen); loslassen für Kopieren / Einfügen',
   'volumeUp': 'Lauter-Taste',
   'volumeDown': 'Leiser-Taste',
   'volumeKeysHint': 'Solange ein Terminal offen ist',
@@ -704,4 +704,9 @@ const Map<String, String> de = {
   'perm_read': 'Lesen',
   'perm_write': 'Schreiben',
   'perm_execute': 'Ausführen',
+  'selectLine': 'Zeile markieren',
+  'selectScreen': 'Bildschirm markieren',
+  'selectAll': 'Alles markieren',
+  'longPressArrows': 'Lang drücken + ziehen = Pfeiltasten',
+  'longPressArrowsHint': 'Aus: Langes Drücken markiert Text, Ziehen erweitert die Auswahl. Die Joystick-Taste sendet immer Pfeile.',
 };

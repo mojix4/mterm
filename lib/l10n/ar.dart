@@ -665,7 +665,7 @@ const Map<String, String> ar = {
   'keySendsHint': '‎^X‎ = Ctrl+X، ‎\\e‎ = Esc، ‎\\n‎ = Enter، ‎\\t‎ = Tab؛ وأي شيء آخر يُكتب كما هو',
   'showKeyboardButton': 'إظهار زر لوحة المفاتيح',
   'doubleTapTab': 'النقر المزدوج يرسل Tab',
-  'gesturesHint': 'اضغط مطولًا واسحب على الطرفية لمفاتيح الأسهم؛ اضغط مطولًا وارفع للنسخ / اللصق',
+  'gesturesHint': 'الضغط المطوّل يحدد النص (اسحب لتوسيعه ثم استخدم المقابض)؛ ارفع إصبعك للنسخ / اللصق',
   'volumeUp': 'زر رفع الصوت',
   'volumeDown': 'زر خفض الصوت',
   'volumeKeysHint': 'أثناء فتح الطرفية',
@@ -702,4 +702,9 @@ const Map<String, String> ar = {
   'perm_read': 'قراءة',
   'perm_write': 'كتابة',
   'perm_execute': 'تنفيذ',
+  'selectLine': 'تحديد السطر',
+  'selectScreen': 'تحديد الشاشة',
+  'selectAll': 'تحديد الكل',
+  'longPressArrows': 'الضغط المطوّل + السحب = مفاتيح الأسهم',
+  'longPressArrowsHint': 'عند الإيقاف: الضغط المطوّل يحدد النص والسحب يوسّع التحديد. مفتاح عصا التحكم يرسل الأسهم دائمًا.',
 };

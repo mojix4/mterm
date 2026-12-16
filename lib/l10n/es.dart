@@ -666,7 +666,7 @@ const Map<String, String> es = {
   'keySendsHint': '^X = Ctrl+X, \\e = Esc, \\n = Enter, \\t = Tab; lo demás se escribe tal cual',
   'showKeyboardButton': 'Mostrar botón de teclado',
   'doubleTapTab': 'Doble toque envía Tab',
-  'gesturesHint': 'Mantén y arrastra en la terminal para las flechas; mantén y suelta para Copiar / Pegar',
+  'gesturesHint': 'Mantén pulsado para seleccionar texto (arrastra para ampliarlo y usa los tiradores); suelta para Copiar / Pegar',
   'volumeUp': 'Tecla subir volumen',
   'volumeDown': 'Tecla bajar volumen',
   'volumeKeysHint': 'Mientras haya una terminal abierta',
@@ -703,4 +703,9 @@ const Map<String, String> es = {
   'perm_read': 'Leer',
   'perm_write': 'Escribir',
   'perm_execute': 'Ejecutar',
+  'selectLine': 'Seleccionar línea',
+  'selectScreen': 'Seleccionar pantalla',
+  'selectAll': 'Seleccionar todo',
+  'longPressArrows': 'Mantener + arrastrar = flechas',
+  'longPressArrowsHint': 'Desactivado: mantener pulsado selecciona texto y arrastrar amplía la selección. La tecla joystick siempre envía flechas.',
 };

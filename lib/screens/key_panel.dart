@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
@@ -213,15 +214,24 @@ class _JoystickState extends State<Joystick> {
   Widget build(BuildContext context) {
     final w = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: GestureDetector(
+      // claims the finger at once: inside the scrolling key bar a sideways
+      // drag would otherwise scroll the bar instead of sending ← / →
+      child: RawGestureDetector(
         behavior: HitTestBehavior.opaque,
-        onPanStart: (_) => setState(() {
-          _active = true;
-          _acc = Offset.zero;
-        }),
-        onPanUpdate: _update,
-        onPanEnd: (_) => setState(() => _active = false),
-        onPanCancel: () => setState(() => _active = false),
+        gestures: {
+          _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(
+            () => _EagerPan(),
+            (r) {
+              r.onStart = (_) => setState(() {
+                    _active = true;
+                    _acc = Offset.zero;
+                  });
+              r.onUpdate = _update;
+              r.onEnd = (_) => setState(() => _active = false);
+              r.onCancel = () => setState(() => _active = false);
+            },
+          ),
+        },
         child: Container(
           constraints: const BoxConstraints(minWidth: 42, minHeight: 36),
           decoration:
@@ -232,6 +242,17 @@ class _JoystickState extends State<Joystick> {
       ),
     );
     return widget.tooltip == null ? w : Tooltip(message: widget.tooltip!, child: w);
+  }
+}
+
+/// A pan that wins the gesture arena as soon as the finger lands.
+class _EagerPan extends PanGestureRecognizer {
+  _EagerPan();
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
   }
 }
 

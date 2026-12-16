@@ -669,7 +669,7 @@ const Map<String, String> fr = {
   'keySendsHint': '^X = Ctrl+X, \\e = Échap, \\n = Entrée, \\t = Tab ; le reste est tapé tel quel',
   'showKeyboardButton': 'Afficher le bouton clavier',
   'doubleTapTab': 'Double appui = Tab',
-  'gesturesHint': 'Maintenez et glissez sur le terminal pour les flèches ; maintenez et relâchez pour Copier / Coller',
+  'gesturesHint': 'L\'appui long sélectionne le texte (glissez pour l\'étendre, puis utilisez les poignées) ; relâchez pour Copier / Coller',
   'volumeUp': 'Touche volume +',
   'volumeDown': 'Touche volume −',
   'volumeKeysHint': 'Quand un terminal est ouvert',
@@ -706,4 +706,9 @@ const Map<String, String> fr = {
   'perm_read': 'Lecture',
   'perm_write': 'Écriture',
   'perm_execute': 'Exécution',
+  'selectLine': 'Sélectionner la ligne',
+  'selectScreen': 'Sélectionner l\'écran',
+  'selectAll': 'Tout sélectionner',
+  'longPressArrows': 'Appui long + glisser = flèches',
+  'longPressArrowsHint': 'Désactivé : l\'appui long sélectionne le texte et glisser étend la sélection. La touche joystick envoie toujours des flèches.',
 };

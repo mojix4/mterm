@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 /// Version baked in by CI (--dart-define=APP_VERSION from pubspec.yaml version).
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.20');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.21');
 
 const releasesRepo = 'mojix4/mterm-releases';
 const releasesPage = 'https://github.com/$releasesRepo/releases/latest';

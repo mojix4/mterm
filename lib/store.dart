@@ -60,6 +60,11 @@ class AppSettings {
   /// Double-tap on the terminal sends Tab (touch screens).
   bool doubleTapTab = true;
 
+  /// Long press + drag on the terminal sends arrow keys (touch screens).
+  /// Off by default since v1.0.21: long press + drag extends the text
+  /// selection instead (the joystick key sends arrows).
+  bool longPressArrows = false;
+
   /// Android volume keys while a terminal is open: 'off' or a key id.
   String volumeUp = 'off';
   String volumeDown = 'off';
@@ -94,6 +99,7 @@ class AppSettings {
         'customKeys': customKeys.map((k) => k.toJson()).toList(),
         'showKeyboardButton': showKeyboardButton,
         'doubleTapTab': doubleTapTab,
+        'longPressArrows': longPressArrows,
         'volumeUp': volumeUp,
         'volumeDown': volumeDown,
         'autoReconnect': autoReconnect,
@@ -132,6 +138,9 @@ class AppSettings {
     if (ck is List) customKeys = [for (final x in ck) if (x is Map) CustomKey.fromJson(x.cast<String, dynamic>())];
     showKeyboardButton = j['showKeyboardButton'] ?? showKeyboardButton;
     doubleTapTab = j['doubleTapTab'] ?? doubleTapTab;
+    // v1.0.20 always sent arrows and had no switch; a missing key (every
+    // existing install) loads as off.
+    longPressArrows = j['longPressArrows'] == true;
     volumeUp = j['volumeUp'] ?? volumeUp;
     volumeDown = j['volumeDown'] ?? volumeDown;
     autoReconnect = j['autoReconnect'] ?? autoReconnect;

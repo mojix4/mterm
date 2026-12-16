@@ -50,6 +50,21 @@ Future<void> until(bool Function() cond, {int seconds = 10, String? reason}) asy
   }
 }
 
+/// A plain HTTP/1.0 GET over a raw socket (flutter_test replaces HttpClient
+/// with a fake that answers 400 to everything). Returns (status, body).
+Future<(int, String)> rawGet(int port, String path) async {
+  final sock = await Socket.connect(InternetAddress.loopbackIPv4, port);
+  sock.write('GET $path HTTP/1.0\r\nHost: 127.0.0.1:$port\r\nUser-Agent: mterm-test\r\nAccept: */*\r\n\r\n');
+  await sock.flush();
+  final bytes = <int>[];
+  await sock.timeout(const Duration(seconds: 20)).forEach(bytes.addAll);
+  sock.destroy();
+  final text = utf8.decode(bytes, allowMalformed: true);
+  final status = int.tryParse(RegExp(r'^HTTP/1\.[01] (\d{3})').firstMatch(text)?.group(1) ?? '') ?? 0;
+  final at = text.indexOf('\r\n\r\n');
+  return (status, at < 0 ? '' : text.substring(at + 4));
+}
+
 Future<int> freePort() async {
   final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
   final p = s.port;
@@ -160,6 +175,29 @@ void main() {
       link.close();
     });
   }, skip: skip);
+
+  test('port forwarding carries a whole HTTP request and response (panel page through the tunnel)', () async {
+    final web = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final seen = <String>[];
+    web.listen((rq) async {
+      seen.add('${rq.method} ${rq.uri} host=${rq.headers.host}');
+      rq.response.headers.contentType = ContentType.html;
+      rq.response.write('<!doctype html><html><body>${'x' * 70000}</body></html>');
+      await rq.response.close();
+    });
+    final lp = await freePort();
+    final h = await saved(id: 'w', fwd: [ForwardRule(id: 'W', localPort: lp, remoteHost: '127.0.0.1', remotePort: web.port)]);
+    final s = await connected(h);
+    await until(() => s.forwards.activeCount == 1, reason: 'rule starts ${s.forwards.errors}');
+    for (var i = 0; i < 3; i++) {
+      final (code, body) = await rawGet(lp, '/base$i/');
+      expect(code, 200, reason: 'request $i: $body');
+      expect(body, startsWith('<!doctype html>'));
+      expect(body.length, greaterThan(70000), reason: 'a large page arrives whole');
+    }
+    expect(seen.first, startsWith('GET /base0/'));
+    await web.close(force: true);
+  }, skip: !sshUp);
 
   test('port forwarding: local rule and SOCKS5 reach the server through the session', () async {
     final lp = await freePort(), dp = await freePort();

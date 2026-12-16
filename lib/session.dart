@@ -13,6 +13,7 @@ import 'keys.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'session_log.dart';
+import 'selection.dart';
 import 'socks5.dart';
 import 'ssh_connect.dart';
 import 'store.dart';
@@ -28,7 +29,7 @@ class TermSession extends ChangeNotifier {
   /// quick connect form.
   TermSession(this.host, {bool transient = false, String? password}) : _transient = transient {
     if (password != null && password.isNotEmpty) _typedPw = password;
-    terminal = Terminal(maxLines: Store.i.settings.scrollback);
+    terminal = Terminal(maxLines: Store.i.settings.scrollback, wordSeparators: terminalWordSeparators);
     terminal.onOutput = _onOutput;
     terminal.onResize = (w, h, pw, ph) => _shell?.resizeTerminal(w, h, pw, ph);
     terminal.onBell = () {
@@ -130,6 +131,10 @@ class TermSession extends ChangeNotifier {
 
   bool get isLive => status == SessStatus.connected || status == SessStatus.connecting;
 
+  /// Live, or dropped with an automatic reconnect planned: the Android
+  /// keep-alive service and its notification count this session.
+  bool get keepsAlive => isLive || autoReconnectIn != null;
+
   /// Bumped on every connect/close so callbacks of an older connection
   /// (late close events, output) cannot touch the current one.
   int _gen = 0;
@@ -223,11 +228,26 @@ class TermSession extends ChangeNotifier {
         }
       }
       onStage('shell');
-      final shell = await client
+      Future<SSHSession> openShell(Map<String, String>? env) => client
           .shell(
               pty: SSHPtyConfig(type: 'xterm-256color', width: terminal.viewWidth, height: terminal.viewHeight),
-              environment: host.env.isEmpty ? null : Map.of(host.env))
+              environment: env)
           .timeout(shellTimeout, onTimeout: () => throw ConnectTimeout('shell', shellTimeout));
+      SSHSession shell;
+      try {
+        shell = await openShell(host.env.isEmpty ? null : Map.of(host.env));
+      } on SSHChannelRequestError catch (e) {
+        // most servers only accept LANG/LC_* (sshd AcceptEnv): the session
+        // still opens, just without the variables the server refused
+        if (host.env.isEmpty || !e.toString().contains('environment')) rethrow;
+        if (stale()) {
+          link.close();
+          return;
+        }
+        _info('The server did not accept the environment variables (${host.env.keys.join(', ')}); '
+            'allow them with AcceptEnv in its sshd_config');
+        shell = await openShell(null);
+      }
       if (stale()) {
         // closed or reconnected while we were logging in
         shell.close();
@@ -253,7 +273,8 @@ class TermSession extends ChangeNotifier {
       final firstOutput = Completer<void>();
       void out(String d) {
         if (stale()) return;
-        terminal.write(d);
+        debugCharsIn += d.length;
+        _show(d);
         _log?.write(d);
         if (!firstOutput.isCompleted) firstOutput.complete();
       }
@@ -458,8 +479,11 @@ class TermSession extends ChangeNotifier {
     _endConnection();
     status = SessStatus.closed;
     _info('\r\n[connection closed]');
-    notifyListeners();
+    // plan the automatic reconnect before telling listeners, so nobody sees
+    // a closed session without it (the Android keep-alive service would stop
+    // and could not start again from the background)
     if (!clean) _scheduleAuto();
+    notifyListeners();
   }
 
   static (String?, String?) explainError(Object e) => _explain(e);
@@ -543,6 +567,23 @@ class TermSession extends ChangeNotifier {
       }
     }
   }
+
+  /// Shell output onto the terminal.
+  void _show(String d) {
+    terminal.write(d);
+    // xterm 4.0.0 leaves rows misnumbered after ESC[3J (`clear`), which
+    // breaks selection; the sequence may arrive split over chunks, so check
+    // every time (O(1) when nothing is wrong)
+    fixLineIndexes(terminal.buffer);
+  }
+
+  /// Tests: shell output as if it came from the server.
+  @visibleForTesting
+  void debugOutput(String d) => _show(d);
+
+  /// Tests: characters received from the shell so far.
+  @visibleForTesting
+  int debugCharsIn = 0;
 
   /// Tests: sees every write to the shell (also when there is none).
   @visibleForTesting

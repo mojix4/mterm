@@ -88,7 +88,7 @@ void main() {
     }
   });
 
-  testWidgets('Android: double-tap sends Tab (switchable), long-press + drag sends arrows, long-press menu stays',
+  testWidgets('Android: double-tap sends Tab (switchable), long-press + drag sends arrows when switched on, long-press menu stays',
       (t) async {
     await platform(t, TargetPlatform.android);
     await launch(t);
@@ -111,7 +111,9 @@ void main() {
     expect(sent, isEmpty);
     Store.i.settings.doubleTapTab = true;
 
+    // with the opt-in switch on (off by default since v1.0.21):
     // long press + drag right 40 px and up 34 px: two → then two ↑
+    Store.i.settings.longPressArrows = true;
     var g = await t.startGesture(c);
     await t.pump(const Duration(milliseconds: 600));
     await g.moveBy(const Offset(40, 0));
@@ -122,6 +124,7 @@ void main() {
     await t.pumpAndSettle();
     expect(sent, ['\x1b[C', '\x1b[C', '\x1b[A', '\x1b[A']);
     expect(find.text('Paste'), findsNothing, reason: 'dragging never opens the menu');
+    Store.i.settings.longPressArrows = false;
 
     // long press + release: Copy / Paste menu as before
     sent.clear();

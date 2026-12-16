@@ -1,35 +1,21 @@
 ## فارسی
 
-- نوار کلید جدید بالای کیبورد مثل Termius: دکمهٔ دستورها، درج رمز ذخیره‌شده، جوی‌استیک کلیدهای جهت، و آپلود فایل در ‎/tmp‎ با نوشتن مسیرش
-- پنل کامل کلیدها با زبانه‌های کلیدها، دستورها، تاریخچه و پوسته‌ها؛ کلیدهای Shift+Tab، F1 تا F12، Insert و کلیدهای tmux
-- شخصی‌سازی کیبورد: گروه‌های ۴ کلیدی (۳ گروه اول روی نوار)، جابه‌جایی با کشیدن، حذف، افزودن، بازنشانی، و کلیدهای شخصی (میان‌بر یا متن)؛ همه در پشتیبان
-- حرکت‌ها: دو ضربه = Tab، نگه داشتن و کشیدن = کلیدهای جهت (نگه داشتن و رها کردن همچنان کپی/چسباندن است)
-- اندروید: کلیدهای صدا را می‌توان به یک کلید (مثلاً جهت بالا یا Tab) تبدیل کرد؛ اعلان «N نشست SSH فعال» با دکمهٔ قطع اتصال، تا اتصال‌ها در پس‌زمینه زنده بمانند
-- نوار نشست‌ها با آیکون توزیع لینوکس، + برای نشست جدید و × برای بستن؛ در ویندوز: Ctrl+Tab برای جابه‌جایی، Ctrl+Shift+T نشست جدید، Ctrl+Shift+W بستن
-- پوسته، فونت و اندازهٔ جدا برای هر سرور؛ سه فونت جدید (Fira Code، Source Code Pro، Ubuntu Mono)
-- اتصال دوبارهٔ خودکار وقتی ارتباط قطع شود (نه بعد از exit)
-- تایپ هم‌زمان در همهٔ نشست‌ها
-- کپی از tmux/vim روی سرور مستقیم به کلیپ‌بورد گوشی (OSC 52)
-- لینک‌های داخل ترمینال: لمس = باز کردن/کپی؛ در ویندوز Ctrl+کلیک
-- پوشه برای دستورها و متغیر {{name}} که پیش از اجرا پرسیده می‌شود؛ برگهٔ دستور با لغو/چسباندن/اجرا
-- متغیرهای محیطی برای هر سرور و هدایت پورت معکوس (‎-R‎)
-- جاکلیدی: یک کلید SSH را یک بار ذخیره کنید و برای چند سرور استفاده کنید
-- فایل‌ها (SFTP): تغییر مجوزها (chmod)، آپلود پوشه، دانلود پوشه به‌صورت ‎.tar.gz‎ و رفتن مستقیم به یک مسیر
+- انتخاب متن در ترمینال از نو: با نگه داشتن انگشت روی یک لینک، کل لینک انتخاب می‌شود حتی اگر به خط بعد رفته باشد (قبلاً فقط «https» انتخاب می‌شد)؛ همین‌طور برای IP:پورت، ایمیل و مسیر فایل
+- انتخاب بخشی از یک خط: در خروجی‌هایی مثل ‎PASS=…‎ یا ‎USER=admin‎ نگه داشتن روی مقدار، فقط مقدار را انتخاب می‌کند و روی نام، فقط نام را
+- دو دستگیره برای جابه‌جا کردن ابتدا و انتهای انتخاب، حرف به حرف (حتی در همان خط)، با ذره‌بین بالای انگشت و ناحیهٔ لمس بزرگ‌تر؛ کشیدن یک دستگیره از روی دیگری هم درست کار می‌کند
+- نگه داشتن و کشیدن، انتخاب را بزرگ‌تر می‌کند؛ منو: کپی، چسباندن، انتخاب خط، انتخاب صفحه، انتخاب همه، کپی لینک، باز کردن لینک
+- «کپی» دقیقاً همان حروف انتخاب‌شده را کپی می‌کند، بدون فاصله یا خط جدید اضافه
+- «نگه داشتن و کشیدن = کلیدهای جهت» حالا در تنظیمات > ترمینال است و پیش‌فرض خاموش است (جوی‌استیک نوار کلید همیشه کلید جهت می‌فرستد)
+- ویندوز: دابل‌کلیک روی مقدار ‎KEY=VALUE‎ فقط مقدار را انتخاب می‌کند؛ Ctrl+Shift+C بدون فاصلهٔ اضافه کپی می‌کند
+- رفع اشکال: پیام «کپی شد» دیگر روی نوار کلید نمی‌افتد؛ کشیدن جوی‌استیک به چپ و راست نوار را جابه‌جا نمی‌کند؛ اعلان نگه داشتن اتصال در اندروید وقتی اتصال قطع می‌شود و در حال اتصال دوباره است، خاموش نمی‌شود؛ اگر سرور متغیرهای محیطی تعریف‌شده برای سرور را نپذیرد (AcceptEnv)، اتصال دیگر شکست نمی‌خورد و فقط پیامی نشان داده می‌شود
 
 ## English
 
-- New Termius-style bar above the keyboard: commands, insert the saved password, arrow-key joystick, and upload a file to /tmp and type its path
-- Full key panel with Keys, Commands, History and Themes tabs; Shift+Tab, F1–F12, Insert and tmux keys
-- Customize keyboard: groups of 4 keys (the first 3 are the bar), drag to reorder, delete, add, reset, and your own keys (shortcuts or text); all in the backup
-- Gestures: double-tap = Tab, hold and drag = arrow keys (hold and release is still Copy / Paste)
-- Android: map the volume keys to a key (e.g. arrow up or Tab); an "N SSH sessions active" notification with Disconnect keeps connections alive in the background
-- Session bar with the Linux distribution's icon, + for a new session and × to close; on Windows: Ctrl+Tab to switch, Ctrl+Shift+T new session, Ctrl+Shift+W close
-- Theme, font and size per server; three new fonts (Fira Code, Source Code Pro, Ubuntu Mono)
-- Automatic reconnect when a connection drops (not after exit)
-- Type in all sessions at once
-- Copy from tmux/vim on the server straight to the phone's clipboard (OSC 52)
-- Links in the terminal: tap to open or copy; Ctrl+click on Windows
-- Folders for commands and {{name}} variables asked before running; command sheet with Cancel / Paste / Run
-- Environment variables per server and remote port forwarding (-R)
-- Keychain: save an SSH key once and use it for many servers
-- Files (SFTP): change permissions (chmod), upload a folder, download a folder as .tar.gz, and go straight to a path
+- Text selection in the terminal, rebuilt: a long press on a link selects the whole link, also when it wraps onto the next row (before, only "https" was selected); the same for IP:port, e-mail addresses and file paths
+- Select part of a line: in output like PASS=… or USER=admin, a long press on the value selects only the value, on the name only the name
+- Two handles move the start and end of the selection one character at a time (also on the same row), with a magnifier above the finger and a bigger touch area; dragging one handle past the other works
+- Long press and drag extends the selection; menu: Copy, Paste, Select line, Select screen, Select all, Copy link, Open link
+- Copy copies exactly the selected characters, with no extra spaces or newline
+- "Long-press + drag = arrow keys" is now a switch in Settings > Terminal, off by default (the joystick key on the bar always sends arrows)
+- Windows: double-click on the value of KEY=VALUE selects only the value; Ctrl+Shift+C copies without trailing blanks
+- Fixes: the "Copied" message no longer covers the key bar; dragging the joystick sideways no longer scrolls the bar; the Android keep-alive notification no longer stops while a dropped connection is reconnecting; a server that refuses a host's environment variables (no AcceptEnv) no longer makes the connection fail, a note is shown instead

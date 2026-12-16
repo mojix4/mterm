@@ -65,6 +65,13 @@ void main() {
     expect(s.osId, matches(RegExp(r'^[a-z0-9._-]+$')));
   }, skip: skip);
 
+  test('a variable the server refuses (no AcceptEnv) does not stop the session (v1.0.21)', () async {
+    final s = await connected(await saved(env: {'NOPE_V121': 'x'}));
+    expect(bufferOf(s), contains('did not accept the environment variables (NOPE_V121)'));
+    s.run(r'echo "N=[$NOPE_V121]"');
+    await until(() => bufferOf(s).contains('N=[]'), reason: bufferOf(s));
+  }, skip: skip);
+
   test('insert password types the saved one without Enter', () async {
     final s = await connected(await saved());
     final sent = <String>[];

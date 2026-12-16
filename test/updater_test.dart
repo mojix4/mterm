@@ -52,23 +52,24 @@ void main() {
     test('Persian in fa, English in every other language', () {
       final fa = releaseNotesFor(notesFile, 'fa');
       expect(fa.rtl, isTrue);
-      expect(fa.text, contains('Termius'));
-      expect(fa.text, contains('جاکلیدی'));
-      expect(fa.text, isNot(contains('Keychain')));
+      expect(fa.text, contains('انتخاب بخشی از یک خط'));
+      expect(fa.text, contains('PASS='));
+      expect(fa.text, isNot(contains('Select part')));
       expect(fa.text, isNot(contains('#')));
       for (final lang in languageCodes.where((c) => c != 'fa')) {
         final n = releaseNotesFor(notesFile, lang);
         expect(n.rtl, isFalse, reason: lang);
-        expect(n.text, startsWith('• New Termius-style bar'), reason: lang);
+        expect(n.text, startsWith('• Text selection in the terminal, rebuilt'), reason: lang);
         expect(n.text, isNot(contains('فارسی')), reason: lang);
       }
     });
 
     test('every bullet of the notes file is shown', () {
       final en = releaseNotesFor(notesFile, 'en').text.split('\n');
-      expect(en.length, 15);
+      expect(en.length, 8);
+      expect(en.any((l) => l.contains('Select part of a line')), isTrue);
       expect(en.every((l) => l.startsWith('• ')), isTrue);
-      expect(releaseNotesFor(notesFile, 'fa').text.split('\n').length, 15);
+      expect(releaseNotesFor(notesFile, 'fa').text.split('\n').length, 8);
     });
 
     test('plain bodies, markdown and limits', () {
